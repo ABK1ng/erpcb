@@ -1,0 +1,123 @@
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+
+from warehouse.models import (
+    Warehouse, MetalKind, MaterialType, MaterialMark,
+    MetalNomenclature, MetalMovement,
+)
+from warehouse.services.metal_calc import calc_weight_per_m
+from warehouse.services.receipt import receive_piece
+
+
+class ReceivePieceTest(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.warehouse, _ = Warehouse.objects.get_or_create(
+            code='saw',
+            defaults={'name': 'Пила', 'kind': 'metal', 'has_locations': False},
+        )
+        cls.type_ss, _ = MaterialType.objects.get_or_create(name='Нержавейка')
+        cls.mark, _ = MaterialMark.objects.get_or_create(
+            name='AISI 304',
+            defaults={'material_type': cls.type_ss, 'density_g_cm3': Decimal('7.930')},
+        )
+        cls.kind_pipe, _ = MetalKind.objects.get_or_create(
+            name='Труба',
+            defaults={'min_keep_length_mm': 1000,
+                      'geometry_fields': ['diameter_mm', 'thickness_mm']},
+        )
+        cls.kind_circle, _ = MetalKind.objects.get_or_create(
+            name='Круг',
+            defaults={'min_keep_length_mm': 100, 'geometry_fields': ['diameter_mm']},
+        )
+        cls.kind_sheet, _ = MetalKind.objects.get_or_create(
+            name='Лист',
+            defaults={'min_keep_side_mm': 500, 'geometry_fields': ['thickness_mm']},
+        )
+
+        # Тестовые номенклатуры — уникальные в рамках теста
+        cls.nom_pipe = MetalNomenclature.objects.create(
+            kind=cls.kind_pipe, type=cls.type_ss, mark=cls.mark,
+            diameter_mm=Decimal('20'), thickness_mm=Decimal('2'),
+            arrival_unit='m',
+        )
+        cls.nom_circle_kg = MetalNomenclature.objects.create(
+            kind=cls.kind_circle, type=cls.type_ss, mark=cls.mark,
+            diameter_mm=Decimal('21'),  # уникальный диаметр, чтобы не пересечься с seed
+            arrival_unit='kg',
+        )
+        cls.nom_circle_kg.weight_per_m_kg = calc_weight_per_m(cls.nom_circle_kg)
+        cls.nom_circle_kg.save()
+
+        cls.nom_sheet = MetalNomenclature.objects.create(
+            kind=cls.kind_sheet, type=cls.type_ss, mark=cls.mark,
+            thickness_mm=Decimal('2'), arrival_unit='m',
+        )
+
+    def test_receive_pipe(self):
+        piece = receive_piece(
+            nomenclature=self.nom_pipe, warehouse=self.warehouse,
+            dims={'length_mm': 6000}, user='ivanov',
+        )
+        self.assertEqual(piece.length_mm, 6000)
+        self.assertEqual(piece.warehouse, self.warehouse)
+        self.assertEqual(piece.created_by, 'ivanov')
+
+        m = MetalMovement.objects.get(nomenclature=self.nom_pipe, type='receipt')
+        self.assertEqual(m.length_mm, 6000)
+
+    def test_receive_sheet(self):
+        piece = receive_piece(
+            nomenclature=self.nom_sheet, warehouse=self.warehouse,
+            dims={'width_mm': 3000, 'height_mm': 1500}, user='ivanov',
+        )
+        self.assertEqual(piece.width_mm, 3000)
+        self.assertEqual(piece.height_mm, 1500)
+        self.assertIsNone(piece.length_mm)
+
+    def test_receive_kg_piece(self):
+        # Круг Ø21 AISI 304: weight_per_m ≈ 2.7465 кг/м
+        # 50 кг / 2.7465 ≈ 18.205 м = 18205 мм
+        piece = receive_piece(
+            nomenclature=self.nom_circle_kg, warehouse=self.warehouse,
+            dims={'weight_kg': Decimal('50')}, user='ivanov',
+        )
+        self.assertIsNotNone(piece.length_mm)
+        self.assertGreater(piece.length_mm, 18100)
+        self.assertLess(piece.length_mm, 18400)
+        self.assertEqual(piece.weight_kg, Decimal('50.000'))
+
+    def test_receive_without_user_raises(self):
+        with self.assertRaises(ValidationError):
+            receive_piece(
+                nomenclature=self.nom_pipe, warehouse=self.warehouse,
+                dims={'length_mm': 6000}, user='',
+            )
+
+    def test_receive_wrong_dims(self):
+        with self.assertRaises(ValidationError):
+            receive_piece(
+                nomenclature=self.nom_pipe, warehouse=self.warehouse,
+                dims={'weight_kg': Decimal('10')},
+                user='ivanov',
+            )
+
+    def test_receive_into_location_required(self):
+        wh_laser, _ = Warehouse.objects.get_or_create(
+            code='laser',
+            defaults={'name': 'Лазер', 'kind': 'metal', 'has_locations': True},
+        )
+        # Если seed создал с has_locations=False — обновим
+        if not wh_laser.has_locations:
+            wh_laser.has_locations = True
+            wh_laser.save()
+
+        with self.assertRaises(ValidationError):
+            receive_piece(
+                nomenclature=self.nom_sheet, warehouse=wh_laser,
+                dims={'width_mm': 3000, 'height_mm': 1500},
+                user='ivanov', storage_location=None,
+            )
