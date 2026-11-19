@@ -1,0 +1,164 @@
+{% load static nav %}
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}APS ERP{% endblock %}</title>
+
+    <script>
+        (function () {
+            const theme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div class="sidebar-brand-logo"><i class="ti ti-package"></i></div>
+        <span class="sidebar-brand-text">APS ERP</span>
+    </div>
+
+    <nav class="sidebar-nav">
+
+        <div class="nav-section" data-color="green">
+            <div class="sidebar-section-label">Общее</div>
+            <a class="nav-link {% nav_active 'dashboard' %}" href="{% url 'dashboard' %}" title="Дашборд">
+                <i class="ti ti-layout-dashboard nav-icon"></i>
+                <span class="nav-label">Дашборд</span>
+            </a>
+        </div>
+
+        <div class="nav-section" data-color="orange">
+            <div class="sidebar-section-label">Склад</div>
+            <a class="nav-link {% nav_active 'metal_stock' %}" href="{% url 'warehouse:metal_stock' %}" title="Остатки металла">
+                <i class="ti ti-boxes nav-icon"></i>
+                <span class="nav-label">Остатки металла</span>
+            </a>
+            <a class="nav-link {% nav_active 'goods_stock' %}" href="{% url 'warehouse:goods_stock' %}" title="Остатки товара">
+                <i class="ti ti-package nav-icon"></i>
+                <span class="nav-label">Остатки товара</span>
+            </a>
+            <a class="nav-link {% nav_active 'receipt' %}" href="{% url 'warehouse:receipt' %}" title="Приёмка">
+                <i class="ti ti-truck-loading nav-icon"></i>
+                <span class="nav-label">Приёмка</span>
+            </a>
+            <a class="nav-link {% nav_active 'movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
+                <i class="ti ti-arrows-exchange nav-icon"></i>
+                <span class="nav-label">Движения</span>
+            </a>
+            <a class="nav-link {% nav_active 'inventory_list' %}" href="{% url 'warehouse:inventory_list' %}" title="Инвентаризация">
+                <i class="ti ti-clipboard-check nav-icon"></i>
+                <span class="nav-label">Инвентаризация</span>
+            </a>
+        </div>
+
+        <div class="nav-section" data-color="blue">
+            <div class="sidebar-section-label">Справочники</div>
+            <a class="nav-link {% nav_active 'warehouse_list' %}" href="{% url 'warehouse:warehouse_list' %}" title="Склады">
+                <i class="ti ti-building-warehouse nav-icon"></i>
+                <span class="nav-label">Склады</span>
+            </a>
+            <a class="nav-link {% nav_active 'metal_kind_list' %}" href="{% url 'warehouse:metal_kind_list' %}" title="Виды металла">
+                <i class="ti ti-shape nav-icon"></i>
+                <span class="nav-label">Виды металла</span>
+            </a>
+            <a class="nav-link {% nav_active 'material_mark_list' %}" href="{% url 'warehouse:material_mark_list' %}" title="Марки">
+                <i class="ti ti-diamond nav-icon"></i>
+                <span class="nav-label">Марки</span>
+            </a>
+        </div>
+
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="status-dot"></div>
+        <span>Онлайн</span>
+    </div>
+</aside>
+
+<div class="app-wrapper">
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="btn-icon" id="sidebarToggle" title="Свернуть меню">
+                <i class="ti ti-layout-sidebar-left-collapse" id="sidebarToggleIcon"></i>
+            </button>
+            <div class="topbar-search">
+                <i class="ti ti-search"></i>
+                <input type="search" placeholder="Поиск по системе..." id="globalSearch">
+                <kbd class="search-kbd">/</kbd>
+            </div>
+        </div>
+
+        <div class="topbar-right">
+            <button class="btn-icon" id="themeToggle" title="Сменить тему">
+                <i class="ti ti-moon" id="themeToggleIcon"></i>
+            </button>
+
+            <div class="dropdown">
+                <button class="topbar-user" data-bs-toggle="dropdown" aria-expanded="false">
+                    <div class="avatar">
+                        {% if user.first_name or user.last_name %}{{ user.first_name|first|default:"" }}{{ user.last_name|first|default:"" }}{% else %}{{ user.username|first|upper }}{% endif %}
+                    </div>
+                    <div class="user-meta">
+                        <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
+                        <div class="user-role">{{ user.groups.first.name|default:"Пользователь" }}</div>
+                    </div>
+                    <i class="ti ti-chevron-down"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#"><i class="ti ti-user me-2"></i>Профиль</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form method="post" action="{% url 'logout' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-item text-danger">
+                                <i class="ti ti-logout me-2"></i>Выйти
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-main">
+
+        {% block breadcrumbs %}
+        <nav class="page-breadcrumb" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Главная</a></li>
+                {% block breadcrumb_items %}{% endblock %}
+            </ol>
+        </nav>
+        {% endblock %}
+
+        {% block page_header %}{% endblock %}
+
+        {% include "includes/messages.html" %}
+
+        {% block content %}{% endblock %}
+
+    </main>
+</div>
+
+<div id="modal-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

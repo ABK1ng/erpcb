@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} — APS ERP{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ page_title }}</h1>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="empty-state">
+    <i class="ti ti-tools"></i>
+    <div class="empty-state-title">В разработке</div>
+    <div class="empty-state-text">Эта страница появится на следующем шаге.</div>
+</div>
+{% endblock %}

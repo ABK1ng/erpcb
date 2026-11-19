@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Дашборд — APS ERP{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item active">Дашборд</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Дашборд</h1>
+        <p class="page-subtitle">Обзор системы</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-card-icon"><i class="ti ti-boxes"></i></div>
+            <div class="stat-card-body">
+                <div class="stat-card-label">Кусков металла</div>
+                <div class="stat-card-value">—</div>
+                <div class="stat-card-hint">появится когда будет склад</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-card-icon"><i class="ti ti-weight"></i></div>
+            <div class="stat-card-body">
+                <div class="stat-card-label">Общий вес</div>
+                <div class="stat-card-value">—</div>
+                <div class="stat-card-hint">кг</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-card-icon"><i class="ti ti-arrows-exchange"></i></div>
+            <div class="stat-card-body">
+                <div class="stat-card-label">Движений сегодня</div>
+                <div class="stat-card-value">—</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-card-icon"><i class="ti ti-alert-triangle"></i></div>
+            <div class="stat-card-body">
+                <div class="stat-card-label">Отходов за месяц</div>
+                <div class="stat-card-value">—</div>
+                <div class="stat-card-hint">кг</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4">
+    <div class="empty-state">
+        <i class="ti ti-chart-line"></i>
+        <div class="empty-state-title">Дашборд наполнится данными</div>
+        <div class="empty-state-text">Пока здесь нечего показывать — сначала сделаем склад.</div>
+    </div>
+</div>
+{% endblock %}

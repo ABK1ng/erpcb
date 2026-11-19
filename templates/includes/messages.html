@@ -1,0 +1,14 @@
+{% if messages %}
+<div class="messages-container" aria-live="polite">
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+        {% if message.tags == 'success' %}<i class="ti ti-circle-check me-2"></i>
+        {% elif message.tags == 'error' %}<i class="ti ti-alert-circle me-2"></i>
+        {% elif message.tags == 'warning' %}<i class="ti ti-alert-triangle me-2"></i>
+        {% else %}<i class="ti ti-info-circle me-2"></i>{% endif %}
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
