@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from ..models import (
-    MetalNomenclature, MetalPiece, MetalMovement,
+    MetalNomenclature, MetalPiece, MetalMovement, StorageLocation
 )
 
 
@@ -49,6 +49,11 @@ class MetalPieceAdmin(admin.ModelAdmin):
     autocomplete_fields = ('nomenclature', 'warehouse', 'storage_location')
     readonly_fields = ('created_at',)
     list_select_related = ('nomenclature', 'warehouse', 'storage_location')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'storage_location':
+            kwargs['queryset'] = StorageLocation.objects.filter(location_type='shelf')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(MetalMovement)

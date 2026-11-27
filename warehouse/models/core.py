@@ -62,6 +62,11 @@ class StorageLocation(models.Model):
 
     def clean(self):
         from django.core.exceptions import ValidationError
+
+        # Родитель должен быть на том же складе
+        if self.parent is not None and self.parent.warehouse_id != self.warehouse_id:
+            raise ValidationError('Родительская локация должна быть на том же складе')
+
         if self.location_type == self.Type.RACK and self.parent is not None:
             raise ValidationError('Стеллаж не может иметь родителя')
         if self.location_type == self.Type.SECTION:
@@ -84,6 +89,22 @@ class StorageLocation(models.Model):
             parts.append(f'{prefixes[node.location_type]}{node.code}')
             node = node.parent
         return ''.join(reversed(parts))
+
+    @property
+    def full_path(self) -> str:
+        """Читаемый путь: «Лазер — Стеллаж 1 — Секция 2 — Полка 3»."""
+        chain = []
+        node = self
+        while node is not None:
+            chain.append(node.name or f'{node.get_location_type_display()} {node.code}')
+            node = node.parent
+        parts = [self.warehouse.name] + list(reversed(chain))
+        return ' — '.join(parts)
+
+    @property
+    def short_path(self) -> str:
+        """Компактно: «Лазер / ст1с2п3»."""
+        return f'{self.warehouse.name} / {self.full_code}'
 
     def __str__(self):
         return self.name or self.full_code

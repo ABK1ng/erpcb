@@ -168,6 +168,10 @@ class MetalPiece(models.Model):
         if self.storage_location is not None:
             if self.storage_location.warehouse_id != self.warehouse_id:
                 raise ValidationError('Локация принадлежит другому складу')
+            if self.storage_location.location_type != 'shelf':
+                raise ValidationError(
+                    'Кусок можно разместить только на полке (не на стеллаже или секции)'
+                )
 
         if self.warehouse.has_locations and self.storage_location is None:
             raise ValidationError('Для этого склада локация обязательна')
