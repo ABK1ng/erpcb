@@ -25,6 +25,9 @@
 
             --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
             --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+            
+
 }
 
 [data-bs-theme="dark"] {
@@ -33,6 +36,51 @@
             --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
             --shadow-lg: 0 12px 20px -4px rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
 }
+
+/* =========================================================
+   Алиасы переменных для warehouse.css
+   ========================================================= */
+:root {
+        --bg:           var(--bs-tertiary-bg);
+        --surface:      var(--bs-body-bg);
+        --surface-2:    var(--bs-tertiary-bg);
+        --border:       var(--bs-border-color);
+        --text:         var(--bs-body-color);
+        --muted:        var(--bs-secondary-color);
+
+        --green:        var(--aps-green);
+        --green-soft:   var(--aps-green-light);
+        --orange:       #ea580c;
+        --orange-soft:  rgba(234, 88, 12, 0.14);
+        --blue:         #2563eb;
+        --blue-soft:    rgba(37, 99, 235, 0.14);
+        --red:          var(--bs-danger, #dc3545);
+        --red-soft:     rgba(var(--bs-danger-rgb, 220, 53, 69), 0.13);
+
+        --accent:       var(--aps-green);
+        --accent-soft:  var(--aps-green-light);
+        --focus:        var(--aps-green);
+        --focus-glow:   var(--aps-green-glow);
+    }
+
+    [data-bs-theme="dark"] {
+        --green:        #34d399;
+        --green-soft:   rgba(52, 211, 153, 0.14);
+        --orange:       #fb923c;
+        --orange-soft:  rgba(251, 146, 60, 0.14);
+        --blue:         #60a5fa;
+        --blue-soft:    rgba(96, 165, 250, 0.14);
+        --red:          #f87171;
+        --red-soft:     rgba(248, 113, 113, 0.14);
+        --accent:       #34d399;
+        --accent-soft:  rgba(52, 211, 153, 0.14);
+    }
+
+    /* Акценты по data-color — для .wh-menu-item / .wh-action / .wh-card */
+    [data-color="green"]  { --accent: var(--green);  --accent-soft: var(--green-soft); }
+    [data-color="orange"] { --accent: var(--orange); --accent-soft: var(--orange-soft); }
+    [data-color="blue"]   { --accent: var(--blue);   --accent-soft: var(--blue-soft); }
+    [data-color="red"]    { --accent: var(--red);    --accent-soft: var(--red-soft); }
 
 body.sidebar-collapsed {
     --sidebar-current-width: var(--sidebar-collapsed-width);
@@ -122,16 +170,10 @@ html, body {
     white-space: nowrap;
 }
 .sidebar-brand-logo {
-    width: 34px; height: 34px;
-    background: linear-gradient(135deg, var(--aps-green), var(--aps-green-dark));
-    color: #fff;
-    border-radius: 9px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
     flex-shrink: 0;
-    box-shadow: var(--shadow-green);
     transition: transform 0.3s var(--ease-spring);
 }
 .sidebar-brand:hover .sidebar-brand-logo { transform: rotate(-6deg) scale(1.05); }
@@ -140,6 +182,7 @@ html, body {
     color: var(--bs-body-color);
     font-size: 0.95rem;
     letter-spacing: 0.3px;
+    text-decoration-style: none;
 }
 body.sidebar-collapsed .sidebar-brand-text { display: none; }
 
@@ -721,3 +764,4 @@ body.sidebar-collapsed .sidebar-footer span { display: none; }
     color: var(--bs-secondary-color);
     margin-top: 2px;
 }
+

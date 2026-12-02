@@ -1,0 +1,50 @@
+<section class="wh-card" data-color="blue" data-wh-table>
+    <div class="wh-card-head">
+        <div class="wh-card-title-wrap">
+            <span class="wh-card-icon"><i class="ti ti-package"></i></span>
+            <div>
+                <h3 class="wh-card-title">Товары</h3>
+                <p class="wh-card-sub">Движения товарной номенклатуры · <span data-count>0</span> записей</p>
+            </div>
+        </div>
+
+        <div class="wh-card-tools">
+            <div class="wh-filters" role="group" aria-label="Фильтр операций">
+                <button type="button" class="wh-filter is-active" data-filter="all">Все</button>
+                <button type="button" class="wh-filter" data-filter="in">Принятие</button>
+                <button type="button" class="wh-filter" data-filter="out">Списание</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="wh-table-wrap">
+        <table class="wh-table">
+            <thead>
+                <tr>
+                    <th class="col-date" scope="col">Дата</th>
+                    <th class="col-op" scope="col">Операция</th>
+                    <th class="col-nom" scope="col">Номенклатура</th>
+                    <th class="col-qty num" scope="col">Кол-во</th>
+                    <th class="col-warehouse" scope="col">Склад</th>
+                    <th class="col-order" scope="col">Заказ</th>
+                    <th class="col-user" scope="col">Сотрудник</th>
+                </tr>
+            </thead>
+            <tbody data-rows id="goodsBody"></tbody>
+            <tbody data-empty hidden>
+                <tr>
+                    <td colspan="7">
+                        <div class="wh-empty">
+                            <i class="ti ti-package"></i>
+                            <p>Движений по товарам пока нет</p>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="wh-card-foot">
+        <a href="{% url 'warehouse:movements' %}">Все движения <i class="ti ti-arrow-right"></i></a>
+    </div>
+</section>

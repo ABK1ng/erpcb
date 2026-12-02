@@ -1,0 +1,44 @@
+{% comment %}
+Быстрые действия. Пока ведут на существующие разделы.
+Когда появятся отдельные вьюхи приёмки/списания — заменить URL.
+{% endcomment %}
+<section>
+    <h2 class="wh-section-title">Быстрые действия</h2>
+    <div class="wh-actions">
+        <a class="wh-action" data-color="green" href="{% url 'warehouse:receipt' %}">
+            <span class="wh-action-icon"><i class="ti ti-truck-loading"></i></span>
+            <span class="wh-action-body">
+                <span class="wh-action-title">Принять металл</span>
+                <span class="wh-action-sub">Оприходование на склад</span>
+            </span>
+            <i class="ti ti-arrow-up-right wh-action-arrow"></i>
+        </a>
+
+        <a class="wh-action" data-color="green" href="{% url 'warehouse:receipt' %}">
+            <span class="wh-action-icon"><i class="ti ti-package-import"></i></span>
+            <span class="wh-action-body">
+                <span class="wh-action-title">Принять товар</span>
+                <span class="wh-action-sub">Оприходование на склад</span>
+            </span>
+            <i class="ti ti-arrow-up-right wh-action-arrow"></i>
+        </a>
+
+        <a class="wh-action" data-color="red" href="{% url 'warehouse:movements' %}">
+            <span class="wh-action-icon"><i class="ti ti-trending-down"></i></span>
+            <span class="wh-action-body">
+                <span class="wh-action-title">Списать металл</span>
+                <span class="wh-action-sub">Расход со склада</span>
+            </span>
+            <i class="ti ti-arrow-up-right wh-action-arrow"></i>
+        </a>
+
+        <a class="wh-action" data-color="red" href="{% url 'warehouse:movements' %}">
+            <span class="wh-action-icon"><i class="ti ti-package-export"></i></span>
+            <span class="wh-action-body">
+                <span class="wh-action-title">Списать товар</span>
+                <span class="wh-action-sub">Расход со склада</span>
+            </span>
+            <i class="ti ti-arrow-up-right wh-action-arrow"></i>
+        </a>
+    </div>
+</section>

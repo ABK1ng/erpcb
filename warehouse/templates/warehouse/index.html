@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} — APS ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/warehouse.css' %}">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="wh-page">
+
+    <div class="wh-head">
+        <div>
+            <h1 class="wh-title">{{ page_title }}</h1>
+            <p class="wh-subtitle">Разделы, быстрые действия и последние движения номенклатуры</p>
+        </div>
+
+        <div class="wh-head-actions">
+            {# TODO: подключить, когда появятся соответствующие разделы #}
+            <button class="wh-btn-action btn-dictionaries" type="button">
+                <i class="ti ti-books"></i><span>Справочники</span>
+            </button>
+            <button class="wh-btn-action btn-shortage" type="button">
+                <i class="ti ti-alert-triangle"></i><span>Нехватка</span>
+            </button>
+        </div>
+    </div>
+
+    {% include "warehouse/includes/_warehouse_menu.html" %}
+    {% include "warehouse/includes/_quick_actions.html" %}
+    {% include "warehouse/includes/_movements_tables.html" %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'warehouse/js/warehouse_index.js' %}"></script>
+{% endblock %}
