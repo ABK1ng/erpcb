@@ -1,9 +1,9 @@
 /* =========================================================
    Приём металла — двухшаговый мастер в модалке.
-   Демо-данные: MARKS_BY_TYPE, NOMENCLATURE_DATA, LOCATION_TREE.
-   TODO: заменить на данные из Django-контекста, когда появится
-   реальная форма (mark choices / nomenclature / warehouse / locations)
-   и POST-эндпоинт.
+   Все справочники (типы, марки, номенклатура, склады,
+   локации, заказы) подгружаются из БД через JSON-API:
+     /warehouse/api/...
+   Отправка приёмки — POST /warehouse/api/receipt/ (JSON + CSRF).
    ========================================================= */
 (function () {
     'use strict';
@@ -11,8 +11,12 @@
     const modalEl = document.getElementById('receiptModal');
     if (!modalEl) return;
 
+    const formEl = document.getElementById('receiptForm');
+    const API_BASE = (formEl && formEl.getAttribute('action'))
+        ? formEl.getAttribute('action').replace(/receipt\/$/, '')
+        : '/warehouse/api/';
+
     const DEFAULT_LENGTH_MM = 6000;
-    const WEIGHT_PER_M_KG  = 2.5;
 
     // --- DOM ---
     const step1 = document.getElementById('step1');
@@ -49,64 +53,87 @@
 
     const receiptSummary = document.getElementById('receiptSummary');
 
-    // --- Демо-данные ---
-    const MARKS_BY_TYPE = {
-        '1': ['Ст3', '09Г2С', '20'],
-        '2': ['AISI 304', 'AISI 316', 'AISI 430'],
-        '3': ['АМг5', 'АМг6', 'Д16'],
-        '4': ['М1', 'М2', 'Л63'],
+    // --- Данные из БД (заполняются через loadDictionaries) ---
+    const DB = {
+        loaded: false,
+        loading: false,
+        types: [],          // [{id, name}]
+        marks: [],          // [{id, name, material_type}]
+        nomenclatures: [],  // [{id, name, kind, arrival_unit, weight_per_m_kg, geometry}]
+        warehouses: [],     // [{id, name, code, has_locations}]
+        locationTree: {},   // { warehouseId: [rack...] }
+        orders: [],         // [{id, name}]
     };
 
-    const NOMENCLATURE_DATA = {
-        'Лист': {
-            'Ст3': ['2 мм','3 мм','4 мм','5 мм','8 мм','10 мм','12 мм'],
-            '09Г2С': ['4 мм','6 мм','8 мм','10 мм','12 мм'],
-            '20': ['2 мм','4 мм'],
-            'AISI 304': ['1 мм','1.5 мм','2 мм','3 мм'],
-            'AISI 316': ['2 мм'],
-            'AISI 430': ['1.5 мм'],
-            'АМг5': ['2 мм','3 мм'],
-            'АМг6': ['4 мм'],
-            'Д16':  ['2 мм'],
-        },
-        'Труба': {
-            'Ст3': ['Ø20×2','Ø32×2.5','Ø57×3'],
-            '09Г2С': ['Ø45×3','Ø76×4'],
-            'AISI 304': ['Ø25×2','Ø40×2'],
-        },
-        'Профиль': {
-            'Ст3': ['20×20×2','40×40×2','40×20×2','60×40×3'],
-            '09Г2С': ['60×40×3','80×60×4'],
-            'АМг5': ['30×30×2','40×40×2'],
-        },
-        'Круг': {
-            'Ст3': ['12','20','32','35'],
-            '09Г2С': ['25','40'],
-            'AISI 304': ['16','30'],
-        },
-        'Квадрат': {
-            'Ст3': ['10','20','50'],
-            '09Г2С': ['25','40'],
-        },
-        'Шестигранник': {
-            'Ст3': ['17','24','32'],
-            'AISI 304': ['17','27'],
-        },
-        'Уголок': {
-            'Ст3': ['25×25×3','32×32×3','40×40×4','50×50×5'],
-            '09Г2С': ['40×40×4','50×50×5','63×63×5'],
-            'AISI 304': ['25×25×3','40×40×4'],
-            'АМг5': ['30×30×3','40×40×4'],
-        },
-    };
+    function getCsrf() {
+        const input = form ? form.querySelector('[name=csrfmiddlewaretoken]') : null;
+        if (input) return input.value;
+        const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? m[1] : '';
+    }
 
-    const LOCATION_TREE = {
-        rack1: { sections: { s1: ['п1','п2','п3'], s2: ['п1','п2'] } },
-        rack2: { sections: { s1: ['п1','п2','п3','п4'] } },
-        rack3: { sections: { s1: ['п1'], s2: ['п1','п2'], s3: ['п1','п2','п3'] } },
-    };
+    async function apiGet(path, params) {
+        const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+        const resp = await fetch(API_BASE + path + qs, {
+            headers: { 'X-Requested-With': 'fetch' },
+        });
+        if (!resp.ok) throw new Error(`${path}: HTTP ${resp.status}`);
+        return resp.json();
+    }
+
+    async function loadDictionaries() {
+        if (DB.loaded || DB.loading) return;
+        DB.loading = true;
+        try {
+            const [types, marks, noms, warehouses, orders] = await Promise.all([
+                apiGet('material-types/'),
+                apiGet('marks/'),
+                apiGet('nomenclatures/', { kind: currentKind }),
+                apiGet('warehouses/'),
+                apiGet('orders/'),
+            ]);
+            DB.types = types.items;
+            DB.marks = marks.items;
+            DB.warehouses = warehouses.items;
+            DB.orders = orders.items;
+
+            fillSelect(materialType, DB.types, '— выберите —');
+            fillSelect(warehouse, DB.warehouses, '— выберите —',
+                w => ({ 'data-has-locations': w.has_locations ? 'true' : 'false' }));
+            fillSelect(document.getElementById('orderSelect'), DB.orders, '— без заказа —');
+
+            setNoms(noms.items);
+            updateNomenclature();
+
+            DB.loaded = true;
+        } catch (err) {
+            console.error('Не удалось загрузить справочники:', err);
+            nomenclatureHint.textContent = 'Ошибка загрузки справочников из БД';
+        } finally {
+            DB.loading = false;
+        }
+    }
+
+    function fillSelect(sel, items, placeholder, attrsFn) {
+        if (!sel) return;
+        sel.innerHTML = `<option value="">${placeholder}</option>`;
+        items.forEach(it => {
+            const opt = document.createElement('option');
+            opt.value = it.id;
+            opt.textContent = it.name;
+            if (attrsFn) Object.entries(attrsFn(it)).forEach(([k, v]) => opt.setAttribute(k, v));
+            sel.appendChild(opt);
+        });
+    }
+
+    function setNoms(items) {
+        DB.nomenclatures = items;
+    }
 
     let currentKind = 'Лист';
+
+    // Справочники грузим сразу (модалка может быть открыта с любой страницы)
+    loadDictionaries();
 
     // --- Шаг 1 ---
     document.querySelectorAll('#step1 .kind-btn').forEach(btn => {
@@ -152,49 +179,99 @@
         }
 
         updateWeightRequirement();
-        updateNomenclature();
+        refreshNomenclatures();
         updateSummary();
     }
 
-    // --- Каскадные селекты ---
+    // --- Каскадные селекты (данные из БД) ---
     materialType.addEventListener('change', () => {
         const typeId = materialType.value;
         materialMark.innerHTML = '<option value="">— выберите —</option>';
-        if (typeId && MARKS_BY_TYPE[typeId]) {
-            MARKS_BY_TYPE[typeId].forEach(mark => {
-                materialMark.innerHTML += `<option value="${mark}">${mark}</option>`;
+        if (typeId) {
+            const marks = DB.marks.filter(m => String(m.material_type) === String(typeId));
+            marks.forEach(mark => {
+                materialMark.innerHTML += `<option value="${mark.id}">${mark.name}</option>`;
             });
-            materialMark.disabled = false;
+            materialMark.disabled = marks.length === 0;
+            if (marks.length === 0) {
+                nomenclature.disabled = true;
+                nomenclature.innerHTML = '<option value="">— нет марок этого типа —</option>';
+            }
         } else {
             materialMark.disabled = true;
             nomenclature.disabled = true;
             nomenclature.innerHTML = '<option value="">— сначала выберите марку —</option>';
         }
-        updateNomenclature();
+        refreshNomenclatures();
     });
 
-    materialMark.addEventListener('change', updateNomenclature);
+    materialMark.addEventListener('change', refreshNomenclatures);
+
+    async function refreshNomenclatures() {
+        try {
+            const data = await apiGet('nomenclatures/', { kind: currentKind });
+            setNoms(data.items);
+        } catch (err) {
+            console.error('Не удалось загрузить номенклатуру:', err);
+        }
+        updateNomenclature();
+    }
 
     function updateNomenclature() {
-        const mark = materialMark.value;
+        const markId = materialMark.value;
         nomenclature.innerHTML = '<option value="">— выберите —</option>';
-        if (!mark) {
+        if (!markId) {
             nomenclature.disabled = true;
             nomenclatureHint.textContent = 'Показываются позиции выбранного вида и марки';
             return;
         }
-        const items = (NOMENCLATURE_DATA[currentKind] || {})[mark] || [];
-        if (items.length === 0) {
+        // Точная фильтрация на сервере: kind + mark
+        nomenclature.disabled = true;
+        nomenclatureHint.textContent = 'Загрузка…';
+        apiGet('nomenclatures/', { kind: currentKind, mark: markId })
+            .then(d => applyNomenclatureOptions(d.items, markId))
+            .catch(err => {
+                console.error('Не удалось загрузить номенклатуру:', err);
+                nomenclatureHint.textContent = 'Ошибка загрузки номенклатуры';
+            });
+    }
+
+    function applyNomenclatureOptions(items, markId) {
+        if (String(materialMark.value) !== String(markId)) return; // устаревший ответ
+        nomenclature.innerHTML = '<option value="">— выберите —</option>';
+        if (!items || items.length === 0) {
             nomenclature.disabled = true;
             nomenclature.innerHTML = '<option value="">— нет позиций для этого вида и марки —</option>';
-            nomenclatureHint.textContent = `Для вида «${currentKind}» и марки «${mark}» номенклатура не найдена`;
+            nomenclatureHint.textContent = 'Для выбранного вида и марки номенклатура не найдена';
             return;
         }
         items.forEach(item => {
-            nomenclature.innerHTML += `<option value="${item}">${item}</option>`;
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.name;
+            opt.dataset.unit = item.arrival_unit;
+            opt.dataset.wpm = item.weight_per_m_kg || '';
+            nomenclature.appendChild(opt);
         });
         nomenclature.disabled = false;
-        nomenclatureHint.textContent = `Найдено позиций: ${items.length} (вид «${currentKind}», марка «${mark}»`;
+        nomenclatureHint.textContent = `Найдено позиций: ${items.length} (вид «${currentKind}»)`;
+        onNomenclatureChange();
+    }
+
+    nomenclature.addEventListener('change', onNomenclatureChange);
+
+    function selectedNomOption() {
+        return nomenclature.options[nomenclature.selectedIndex];
+    }
+
+    function onNomenclatureChange() {
+        const opt = selectedNomOption();
+        const unit = opt && opt.dataset.unit ? opt.dataset.unit : 'm';
+        // Единица прихода определяется номенклатурой из БД
+        arrivalUnit.value = unit;
+        updateWeightRequirement();
+        recalcWeight();
+        updateSummary();
     }
 
     // --- Количество ---
@@ -215,53 +292,92 @@
         updateSummary();
     });
 
-    // --- Склад и дерево локаций ---
-    warehouse.addEventListener('change', () => {
-        const selected = warehouse.options[warehouse.selectedIndex];
-        const hasLocations = selected.dataset.hasLocations === 'true';
+    // --- Склад и дерево локаций (из БД) ---
+    async function loadLocationTree(warehouseId) {
+        if (DB.locationTree[warehouseId]) return DB.locationTree[warehouseId];
+        const data = await apiGet('locations/', { warehouse: warehouseId });
+        DB.locationTree[warehouseId] = data.tree;
+        return data.tree;
+    }
 
-        if (selected.value === '') {
+    warehouse.addEventListener('change', async () => {
+        const selected = warehouse.options[warehouse.selectedIndex];
+        const hasLocations = selected && selected.dataset.hasLocations === 'true';
+        resetLocationTree();
+
+        if (!selected || selected.value === '') {
             locationTree.classList.remove('show');
             warehouseHint.style.display = 'none';
-        } else if (hasLocations) {
-            locationTree.classList.add('show');
-            warehouseHintText.textContent = 'Выберите стеллаж → секцию → полку';
-            warehouseHint.style.display = 'flex';
+            return;
+        }
+        if (hasLocations) {
+            try {
+                const tree = await loadLocationTree(selected.value);
+                renderRacks(tree);
+                locationTree.classList.add('show');
+                warehouseHintText.textContent = 'Выберите стеллаж → секцию → полку';
+                warehouseHint.style.display = 'flex';
+            } catch (err) {
+                console.error('Не удалось загрузить локации:', err);
+                warehouseHintText.textContent = 'Ошибка загрузки локаций склада';
+                warehouseHint.style.display = 'flex';
+            }
         } else {
             locationTree.classList.remove('show');
             warehouseHintText.textContent = 'На этом складе адресное хранение не применяется';
             warehouseHint.style.display = 'flex';
-            resetLocationTree();
         }
     });
 
     function resetLocationTree() {
         document.querySelectorAll('.tree-option').forEach(o => o.classList.remove('selected'));
+        document.getElementById('rackOptions').innerHTML = '';
+        document.getElementById('sectionOptions').innerHTML = '';
+        document.getElementById('shelfOptions').innerHTML = '';
         document.getElementById('sectionLevel').style.display = 'none';
         document.getElementById('shelfLevel').style.display = 'none';
         locationSummary.classList.remove('show');
     }
 
-    document.querySelectorAll('#rackOptions .tree-option').forEach(rack => {
-        rack.addEventListener('click', () => {
-            document.querySelectorAll('#rackOptions .tree-option')
-                .forEach(r => r.classList.remove('selected'));
-            rack.classList.add('selected');
-
-            const rackId = rack.dataset.value;
-            const sections = (LOCATION_TREE[rackId] || {}).sections || {};
-            const sectionOptions = document.getElementById('sectionOptions');
-            sectionOptions.innerHTML = '';
-            Object.keys(sections).forEach(sId => {
-                sectionOptions.innerHTML +=
-                    `<div class="tree-option" data-value="${sId}" data-rack="${rackId}">Секция ${sId.toUpperCase()}</div>`;
-            });
-            document.getElementById('sectionLevel').style.display = 'block';
-            document.getElementById('shelfLevel').style.display = 'none';
-            locationSummary.classList.remove('show');
-            bindSections();
+    function renderRacks(tree) {
+        const rackOptions = document.getElementById('rackOptions');
+        rackOptions.innerHTML = '';
+        tree.forEach(rack => {
+            const el = document.createElement('div');
+            el.className = 'tree-option';
+            el.dataset.value = String(rack.id);
+            el.textContent = rack.name;
+            el._sections = rack.sections;
+            rackOptions.appendChild(el);
         });
-    });
+        bindRacks();
+    }
+
+    function bindRacks() {
+        document.querySelectorAll('#rackOptions .tree-option').forEach(rack => {
+            rack.addEventListener('click', () => {
+                document.querySelectorAll('#rackOptions .tree-option')
+                    .forEach(r => r.classList.remove('selected'));
+                rack.classList.add('selected');
+
+                const sectionOptions = document.getElementById('sectionOptions');
+                sectionOptions.innerHTML = '';
+                (rack._sections || []).forEach(section => {
+                    const el = document.createElement('div');
+                    el.className = 'tree-option';
+                    el.dataset.value = String(section.id);
+                    el.textContent = section.name;
+                    el.dataset.rackName = rack.textContent;
+                    el._shelves = section.shelves;
+                    sectionOptions.appendChild(el);
+                });
+                document.getElementById('sectionLevel').style.display = 'block';
+                document.getElementById('shelfLevel').style.display = 'none';
+                locationSummary.classList.remove('show');
+                bindSections();
+            });
+        });
+    }
 
     function bindSections() {
         const sectionOptions = document.getElementById('sectionOptions');
@@ -271,14 +387,16 @@
                     .forEach(s => s.classList.remove('selected'));
                 section.classList.add('selected');
 
-                const rackId = section.dataset.rack;
-                const sectionId = section.dataset.value;
-                const shelves = ((LOCATION_TREE[rackId] || {}).sections || {})[sectionId] || [];
                 const shelfOptions = document.getElementById('shelfOptions');
                 shelfOptions.innerHTML = '';
-                shelves.forEach(sh => {
-                    shelfOptions.innerHTML +=
-                        `<div class="tree-option" data-value="${sh}" data-rack="${rackId}" data-section="${sectionId}">Полка ${sh.toUpperCase()}</div>`;
+                (section._shelves || []).forEach(shelf => {
+                    const el = document.createElement('div');
+                    el.className = 'tree-option';
+                    el.dataset.value = String(shelf.id);
+                    el.textContent = shelf.name;
+                    el.dataset.rackName = section.dataset.rackName;
+                    el.dataset.sectionName = section.textContent;
+                    shelfOptions.appendChild(el);
                 });
                 document.getElementById('shelfLevel').style.display = 'block';
                 locationSummary.classList.remove('show');
@@ -295,13 +413,15 @@
         });
     }
 
+    function selectedShelf() {
+        return document.querySelector('#shelfOptions .tree-option.selected');
+    }
+
     function updateLocationSummary() {
-        const rack    = document.querySelector('#rackOptions .tree-option.selected');
-        const section = document.querySelector('#sectionOptions .tree-option.selected');
-        const shelf   = document.querySelector('#shelfOptions .tree-option.selected');
-        if (rack && section && shelf) {
+        const shelf = selectedShelf();
+        if (shelf) {
             locationSummaryText.textContent =
-                `${rack.textContent} → ${section.textContent} → ${shelf.textContent}`;
+                `${shelf.dataset.rackName} → ${shelf.dataset.sectionName} → ${shelf.textContent}`;
             locationSummary.classList.add('show');
         } else {
             locationSummary.classList.remove('show');
@@ -327,11 +447,13 @@
             weightHint.style.display = 'none';
             return;
         }
+        const opt = selectedNomOption();
+        const wpm = opt && opt.dataset.wpm ? parseFloat(opt.dataset.wpm) : NaN;
         const len = parseFloat(pieceLength.value);
-        if (!len) { weightHint.style.display = 'none'; return; }
-        const weight = (len / 1000 * WEIGHT_PER_M_KG).toFixed(3);
+        if (!wpm || !len) { weightHint.style.display = 'none'; return; }
+        const weight = (len / 1000 * wpm).toFixed(3);
         weightInput.value = weight;
-        weightHintText.textContent = `≈ ${weight} кг/шт (при ${WEIGHT_PER_M_KG} кг/м)`;
+        weightHintText.textContent = `≈ ${weight} кг/шт (по теор. весу ${wpm} кг/м из БД)`;
         weightHint.style.display = 'flex';
     }
 
@@ -373,22 +495,76 @@
         receiptSummary.classList.toggle('show', hasData);
     }
 
-    // --- Submit ---
-    form.addEventListener('submit', (e) => {
+    function setSubmitting(state) {
+        const btn = form.querySelector('button[type=submit]');
+        if (btn) {
+            btn.disabled = state;
+            btn.innerHTML = state
+                ? '<span class="spinner-border spinner-border-sm me-1"></span>Сохранение…'
+                : '<i class="ti ti-check me-1"></i>Принять';
+        }
+    }
+
+    // --- Submit: реальная отправка в БД ---
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const data = Object.fromEntries(new FormData(form));
-        data.kind = form.dataset.kind || currentKind;
-
-        const selectedShelf = document.querySelector('#shelfOptions .tree-option.selected');
-        if (selectedShelf) {
-            data.location = `${selectedShelf.dataset.rack}/${selectedShelf.dataset.section}/${selectedShelf.dataset.value}`;
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
         }
 
-        // TODO: заменить на fetch POST к реальному эндпоинту (или HTMX)
-        console.log('📦 Отправка на бэк:', data);
-        alert(`✅ Принято: ${data.kind} ${data.nomenclature} × ${data.quantity} шт`);
-        bootstrap.Modal.getInstance(modalEl).hide();
+        const shelf = selectedShelf();
+        const whSelected = warehouse.options[warehouse.selectedIndex];
+        const whHasLocations = whSelected && whSelected.dataset.hasLocations === 'true';
+        if (whHasLocations && !shelf) {
+            alert('Выберите локацию: стеллаж → секция → полку');
+            return;
+        }
+
+        const payload = {
+            nomenclature_id: parseInt(nomenclature.value, 10),
+            warehouse_id: parseInt(warehouse.value, 10),
+            location_id: shelf ? parseInt(shelf.dataset.value, 10) : null,
+            quantity: parseInt(quantityInput.value, 10) || 1,
+            length_mm: pieceLength ? (pieceLength.value || null) : null,
+            width_mm: pieceWidth ? (pieceWidth.value || null) : null,
+            height_mm: pieceHeight ? (pieceHeight.value || null) : null,
+            weight_kg: weightInput.value || null,
+            order_id: (() => {
+                const sel = document.getElementById('orderSelect');
+                return sel && sel.value ? parseInt(sel.value, 10) : null;
+            })(),
+            comment: (form.querySelector('[name=comment]') || {}).value || '',
+        };
+
+        setSubmitting(true);
+        try {
+            const resp = await fetch(form.getAttribute('action'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrf(),
+                },
+                body: JSON.stringify(payload),
+            });
+            const result = await resp.json();
+
+            if (resp.ok && result.ok) {
+                const p = result.piece;
+                const where = p.location ? ` (${p.location})` : '';
+                alert(`✅ Принято на склад «${p.warehouse}»${where}:\n` +
+                      `${p.nomenclature} — ${result.received} шт`);
+                bootstrap.Modal.getInstance(modalEl).hide();
+            } else {
+                alert(`⚠️ ${result.error || 'Ошибка приёма металла'}`);
+            }
+        } catch (err) {
+            console.error(err);
+            alert('⚠️ Сервер недоступен. Попробуйте ещё раз.');
+        } finally {
+            setSubmitting(false);
+        }
     });
 
     // --- Сброс при закрытии ---
