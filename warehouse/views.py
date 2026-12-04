@@ -1,4 +1,5 @@
 from django.views.generic import TemplateView
+from django.shortcuts import render
 
 from .models import MetalMovement, GoodsMovement
 
@@ -57,3 +58,9 @@ class WarehouseIndexView(TemplateView):
             .order_by('-created_at')[:self.MOVEMENTS_LIMIT]
         )
         return ctx
+
+
+def receipt(request):
+    return render(request, 'warehouse/receipt.html', {
+        'page_title': 'Приёмка металла',
+    })

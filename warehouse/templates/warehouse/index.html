@@ -5,6 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'warehouse/css/warehouse.css' %}">
+<link rel="stylesheet" href="{% static 'warehouse/css/receipt.css' %}">
 {% endblock %}
 
 {% block breadcrumb_items %}
@@ -36,8 +37,10 @@
     {% include "warehouse/includes/_movements_tables.html" %}
 
 </div>
+{% include "warehouse/includes/_receipt_modal.html" %}
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'warehouse/js/warehouse_index.js' %}"></script>
+<script src="{% static 'warehouse/js/warehouse.js' %}"></script>
+<script src="{% static 'warehouse/js/receipt.js' %}"></script>
 {% endblock %}

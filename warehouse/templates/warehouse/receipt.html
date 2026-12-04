@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Приёмка металла — APS ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/warehouse.css' %}">
+<link rel="stylesheet" href="{% static 'warehouse/css/receipt.css' %}">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'warehouse:index' %}">Склад</a></li>
+<li class="breadcrumb-item active" aria-current="page">Приёмка</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Приёмка металла</h1>
+        <p class="page-subtitle">Оприходование металлопроката на склад</p>
+    </div>
+    <div class="page-actions">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#receiptModal">
+            <i class="ti ti-plus me-2"></i>Принять металл
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="wh-page">
+    <div class="empty-state">
+        <i class="ti ti-truck-loading"></i>
+        <div class="empty-state-title">Форма приёмки металла</div>
+        <div class="empty-state-text">Нажмите «Принять металл», чтобы открыть форму.</div>
+        <button class="btn btn-primary mt-3"
+                data-bs-toggle="modal" data-bs-target="#receiptModal">
+            <i class="ti ti-plus me-1"></i>Принять металл
+        </button>
+    </div>
+</div>
+
+{% include "warehouse/includes/_receipt_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'warehouse/js/receipt.js' %}"></script>
+{% endblock %}

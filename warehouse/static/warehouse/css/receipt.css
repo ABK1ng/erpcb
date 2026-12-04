@@ -1,0 +1,391 @@
+/* =========================================================
+   Приём металла — стили модалки-мастера.
+   Грузится только там, где подключён _receipt_modal.html
+   ========================================================= */
+
+/* Fix: --aps-* не переопределялись в тёмной теме — из-за этого
+   primary-кнопки и акценты оставались тёмно-зелёными.
+   Это правит заодно .btn-primary на всём проекте. */
+[data-bs-theme="dark"] {
+    --aps-green:        #34d399;
+    --aps-green-rgb:    52, 211, 153;
+    --aps-green-dark:   #10b981;
+    --aps-green-darker: #059669;
+    --aps-green-light:  rgba(52, 211, 153, 0.18);
+    --aps-green-lighter:rgba(52, 211, 153, 0.08);
+    --aps-green-glow:   rgba(52, 211, 153, 0.40);
+}
+
+/* ---------- Модалка ---------- */
+.modal-content {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+}
+.modal-header {
+    background: linear-gradient(180deg, var(--bs-body-bg), var(--bs-tertiary-bg));
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: 16px 24px;
+    flex-shrink: 0;
+}
+.modal-title { font-weight: 700; font-size: 1.1rem; }
+.modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+.modal-body::-webkit-scrollbar { width: 8px; }
+.modal-body::-webkit-scrollbar-thumb { background: var(--aps-green-light); border-radius: 4px; }
+.modal-body::-webkit-scrollbar-thumb:hover { background: var(--aps-green); }
+.modal-footer {
+    background: var(--bs-tertiary-bg);
+    border-top: 1px solid var(--bs-border-color);
+    padding: 14px 24px;
+    flex-shrink: 0;
+}
+
+/* ---------- Шаги ---------- */
+.step { display: none; animation: stepIn .35s var(--ease-out); }
+.step.active { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#step2 form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@keyframes stepIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Шаг 1: большие кнопки видов ---------- */
+.kind-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+}
+@media (max-width: 576px) { .kind-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.kind-btn {
+    position: relative;
+    height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--bs-body-bg);
+    border: 1.5px solid var(--bs-border-color);
+    border-radius: 12px;
+    color: var(--bs-body-color);
+    font-weight: 600;
+    font-size: .95rem;
+    cursor: pointer;
+    transition: all .22s var(--ease-out);
+    overflow: hidden;
+}
+.kind-btn::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--aps-green-light), transparent 60%);
+    opacity: 0;
+    transition: opacity .25s ease;
+}
+.kind-btn .kind-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    background: var(--aps-green-light);
+    color: var(--aps-green);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    position: relative; z-index: 1;
+    transition: transform .28s var(--ease-spring);
+}
+.kind-btn .kind-label { position: relative; z-index: 1; }
+.kind-btn:hover {
+    transform: translateY(-3px);
+    border-color: var(--aps-green);
+    box-shadow: var(--shadow-md), 0 0 0 3px var(--aps-green-glow);
+}
+.kind-btn:hover::before { opacity: 1; }
+.kind-btn:hover .kind-icon {
+    transform: scale(1.1) rotate(-4deg);
+    box-shadow: var(--shadow-green);
+}
+
+/* ---------- Шаг 2: компактные кнопки видов ---------- */
+.kind-grid-compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 12px;
+    background: var(--bs-tertiary-bg);
+    border-radius: 10px;
+    border: 1px solid var(--bs-border-color);
+}
+@media (max-width: 768px) { .kind-grid-compact { grid-template-columns: repeat(3, 1fr); } }
+
+.kind-btn-compact {
+    height: 64px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 4px;
+    background: var(--bs-body-bg);
+    border: 1.5px solid var(--bs-border-color);
+    border-radius: 8px;
+    color: var(--bs-body-color);
+    font-weight: 600;
+    font-size: .75rem;
+    cursor: pointer;
+    transition: all .22s var(--ease-out);
+}
+.kind-btn-compact .kind-icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    background: var(--aps-green-light);
+    color: var(--aps-green);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    transition: transform .28s var(--ease-spring);
+}
+.kind-btn-compact:hover {
+    transform: translateY(-2px);
+    border-color: var(--aps-green);
+    box-shadow: var(--shadow-sm);
+}
+.kind-btn-compact:hover .kind-icon { transform: scale(1.1); }
+.kind-btn-compact.active {
+    background: var(--aps-green-light);
+    border-color: var(--aps-green);
+    color: var(--aps-green);
+    box-shadow: 0 0 0 2px var(--aps-green-glow);
+}
+.kind-btn-compact.active .kind-icon {
+    background: var(--aps-green);
+    color: #fff;
+}
+
+/* ---------- Fieldset-карточки ---------- */
+.form-card {
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-xs);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.form-card:hover { border-color: rgba(var(--aps-green-rgb), .3); }
+.form-card-title {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--aps-green);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.form-card-title i { font-size: 1rem; }
+
+/* ---------- Подсказки ---------- */
+.field-hint {
+    font-size: .75rem;
+    color: var(--bs-secondary-color);
+    margin-top: 4px;
+    display: flex; align-items: center; gap: 4px;
+}
+.field-hint i { font-size: .85rem; color: var(--aps-green); }
+
+/* ---------- Скрываем поля по виду ---------- */
+.field-geometry { display: none; }
+.field-geometry.show { display: block; animation: fieldIn .3s var(--ease-out); }
+@keyframes fieldIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Бейдж выбранного вида ---------- */
+.kind-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    background: var(--aps-green-light);
+    color: var(--aps-green);
+    border: 1px solid var(--aps-green);
+    border-radius: 20px;
+    font-size: .78rem;
+    font-weight: 600;
+}
+.kind-badge i { font-size: .95rem; }
+
+/* ---------- Прогресс шагов ---------- */
+.step-indicator {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .78rem;
+    color: var(--bs-secondary-color);
+    margin-bottom: 18px;
+}
+.step-dot {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--bs-tertiary-bg);
+    border: 2px solid var(--bs-border-color);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .72rem;
+    transition: all .25s var(--ease-out);
+}
+.step-dot.active {
+    background: var(--aps-green);
+    border-color: var(--aps-green);
+    color: #fff;
+    box-shadow: var(--shadow-green);
+}
+.step-dot.done {
+    background: var(--aps-green-light);
+    border-color: var(--aps-green);
+    color: var(--aps-green);
+}
+.step-line {
+    flex: 1; height: 2px;
+    background: var(--bs-border-color);
+    border-radius: 2px;
+}
+
+/* ---------- Дерево локаций ---------- */
+.location-tree {
+    display: none;
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    animation: fieldIn .3s var(--ease-out);
+}
+.location-tree.show { display: block; }
+.tree-level {
+    margin-bottom: 10px;
+    padding-left: 14px;
+    border-left: 2px solid var(--aps-green-light);
+}
+.tree-level:last-child { margin-bottom: 0; }
+.tree-level-label {
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--aps-green);
+    margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+.tree-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.tree-option {
+    padding: 6px 12px;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 6px;
+    font-size: .82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .18s ease;
+}
+.tree-option:hover {
+    border-color: var(--aps-green);
+    background: var(--aps-green-light);
+    color: var(--aps-green);
+}
+.tree-option.selected {
+    background: var(--aps-green);
+    border-color: var(--aps-green);
+    color: #fff;
+    box-shadow: var(--shadow-green);
+}
+.location-summary {
+    display: none;
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: var(--aps-green-light);
+    border: 1px solid var(--aps-green);
+    border-radius: 6px;
+    font-size: .8rem;
+    color: var(--aps-green);
+    font-weight: 500;
+    align-items: center;
+    gap: 6px;
+}
+.location-summary.show { display: inline-flex; }
+.location-summary i { font-size: .95rem; }
+
+/* ---------- Счётчик количества ---------- */
+.qty-input-wrap { position: relative; display: flex; align-items: center; }
+.qty-input-wrap .form-control {
+    padding-left: 36px; padding-right: 36px;
+    text-align: center;
+    font-weight: 600;
+}
+.qty-btn {
+    position: absolute;
+    top: 50%; transform: translateY(-50%);
+    width: 28px; height: 28px;
+    border: 1px solid var(--aps-green);
+    background: var(--aps-green-light);
+    color: var(--aps-green);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all .18s ease;
+}
+.qty-btn:hover {
+    background: var(--aps-green);
+    color: #fff;
+    box-shadow: var(--shadow-green);
+}
+.qty-btn.minus { left: 4px; }
+.qty-btn.plus  { right: 4px; }
+
+/* ---------- Итоговая панель ---------- */
+.receipt-summary {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: linear-gradient(135deg, var(--aps-green-light), transparent);
+    border: 1px solid var(--aps-green);
+    border-radius: 10px;
+    animation: fieldIn .3s var(--ease-out);
+}
+.receipt-summary.show { display: block; }
+.receipt-summary-title {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--aps-green);
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+}
+.receipt-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+}
+.receipt-summary-item { display: flex; flex-direction: column; gap: 2px; }
+.receipt-summary-label {
+    font-size: .7rem;
+    color: var(--bs-secondary-color);
+    text-transform: uppercase;
+    letter-spacing: .3px;
+}
+.receipt-summary-value {
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--bs-body-color);
+}
+
+/* Кнопка-триггер в быстрых действиях (замена <a> на <button>) */
+button.wh-action {
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+}

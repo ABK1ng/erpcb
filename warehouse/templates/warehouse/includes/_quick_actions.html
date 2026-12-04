@@ -1,19 +1,25 @@
 {% comment %}
-Быстрые действия. Пока ведут на существующие разделы.
-Когда появятся отдельные вьюхи приёмки/списания — заменить URL.
+Быстрые действия. Приём металла открывает модалку.
+Остальные пока ведут на существующие разделы.
 {% endcomment %}
 <section>
     <h2 class="wh-section-title">Быстрые действия</h2>
     <div class="wh-actions">
-        <a class="wh-action" data-color="green" href="{% url 'warehouse:receipt' %}">
+        {# Принять металл → модалка #}
+        <button type="button"
+                class="wh-action"
+                data-color="green"
+                data-bs-toggle="modal"
+                data-bs-target="#receiptModal">
             <span class="wh-action-icon"><i class="ti ti-truck-loading"></i></span>
             <span class="wh-action-body">
                 <span class="wh-action-title">Принять металл</span>
                 <span class="wh-action-sub">Оприходование на склад</span>
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
-        </a>
+        </button>
 
+        {# Остальное — как было #}
         <a class="wh-action" data-color="green" href="{% url 'warehouse:receipt' %}">
             <span class="wh-action-icon"><i class="ti ti-package-import"></i></span>
             <span class="wh-action-body">

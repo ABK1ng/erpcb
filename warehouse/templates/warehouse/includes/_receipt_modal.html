@@ -1,0 +1,274 @@
+
+<div class="modal fade" id="receiptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+
+      {# ---------- ШАГ 1: выбор вида ---------- #}
+      <div class="step active" id="step1">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title">Приём металла</h5>
+            <div class="step-indicator mt-2">
+              <div class="step-dot active">1</div>
+              <div class="step-line"></div>
+              <div class="step-dot">2</div>
+              <span class="ms-2">Выберите вид металла</span>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="kind-grid">
+            <button class="kind-btn" data-kind="Лист" data-icon="ti-file">
+              <div class="kind-icon"><i class="ti ti-file"></i></div>
+              <div class="kind-label">Лист</div>
+            </button>
+            <button class="kind-btn" data-kind="Труба" data-icon="ti-circle-dotted">
+              <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
+              <div class="kind-label">Труба</div>
+            </button>
+            <button class="kind-btn" data-kind="Профиль" data-icon="ti-square">
+              <div class="kind-icon"><i class="ti ti-square"></i></div>
+              <div class="kind-label">Профиль</div>
+            </button>
+            <button class="kind-btn" data-kind="Круг" data-icon="ti-circle">
+              <div class="kind-icon"><i class="ti ti-circle"></i></div>
+              <div class="kind-label">Круг</div>
+            </button>
+            <button class="kind-btn" data-kind="Квадрат" data-icon="ti-square-rounded">
+              <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
+              <div class="kind-label">Квадрат</div>
+            </button>
+            <button class="kind-btn" data-kind="Шестигранник" data-icon="ti-hexagon">
+              <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
+              <div class="kind-label">Шестигранник</div>
+            </button>
+            <button class="kind-btn" data-kind="Уголок" data-icon="ti-corner-down-left">
+              <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
+              <div class="kind-label">Уголок</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {# ---------- ШАГ 2: параметры ---------- #}
+      <div class="step" id="step2">
+        <form id="receiptForm" novalidate>
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title">
+                Приём: <span class="kind-badge" id="kindBadge">
+                  <i id="kindIcon" class="ti ti-file"></i>
+                  <span id="kindTitle">Лист</span>
+                </span>
+              </h5>
+              <div class="step-indicator mt-2">
+                <div class="step-dot done"><i class="ti ti-check" style="font-size:.8rem"></i></div>
+                <div class="step-line" style="background: var(--aps-green)"></div>
+                <div class="step-dot active">2</div>
+                <span class="ms-2">Заполните параметры</span>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body">
+
+            <div class="kind-grid-compact">
+              <button type="button" class="kind-btn-compact active" data-kind="Лист" data-icon="ti-file">
+                <div class="kind-icon"><i class="ti ti-file"></i></div>
+                <div>Лист</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Труба" data-icon="ti-circle-dotted">
+                <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
+                <div>Труба</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Профиль" data-icon="ti-square">
+                <div class="kind-icon"><i class="ti ti-square"></i></div>
+                <div>Профиль</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Круг" data-icon="ti-circle">
+                <div class="kind-icon"><i class="ti ti-circle"></i></div>
+                <div>Круг</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Квадрат" data-icon="ti-square-rounded">
+                <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
+                <div>Квадрат</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Шестигранник" data-icon="ti-hexagon">
+                <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
+                <div>Шестигранник</div>
+              </button>
+              <button type="button" class="kind-btn-compact" data-kind="Уголок" data-icon="ti-corner-down-left">
+                <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
+                <div>Уголок</div>
+              </button>
+            </div>
+
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-tag"></i>Номенклатура</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Тип материала <span class="text-danger">*</span></label>
+                  <select name="material_type" id="materialType" class="form-select" required>
+                    <option value="">— выберите —</option>
+                    <option value="1">Чёрная сталь</option>
+                    <option value="2">Нержавеющая сталь</option>
+                    <option value="3">Алюминий</option>
+                    <option value="4">Медь</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Марка <span class="text-danger">*</span></label>
+                  <select name="material_mark" id="materialMark" class="form-select" required disabled>
+                    <option value="">— сначала выберите тип —</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Номенклатура <span class="text-danger">*</span></label>
+                  <select name="nomenclature" id="nomenclature" class="form-select" required disabled>
+                    <option value="">— сначала выберите марку —</option>
+                  </select>
+                  <div class="field-hint">
+                    <i class="ti ti-info-circle"></i>
+                    <span id="nomenclatureHint">Показываются позиции выбранного вида и марки</span>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Склад <span class="text-danger">*</span></label>
+                  <select name="warehouse" id="warehouse" class="form-select" required>
+                    <option value="">— выберите —</option>
+                    <option value="1" data-has-locations="true">Лазер</option>
+                    <option value="2" data-has-locations="true">Основной</option>
+                    <option value="3" data-has-locations="false">Пилы</option>
+                  </select>
+                  <div class="field-hint" id="warehouseHint" style="display:none">
+                    <i class="ti ti-info-circle"></i>
+                    <span id="warehouseHintText"></span>
+                  </div>
+
+                  <div class="location-tree" id="locationTree">
+                    <div class="tree-level" id="rackLevel">
+                      <div class="tree-level-label"><i class="ti ti-layout-grid"></i>Стеллаж</div>
+                      <div class="tree-options" id="rackOptions">
+                        <div class="tree-option" data-value="rack1">Стеллаж 1</div>
+                        <div class="tree-option" data-value="rack2">Стеллаж 2</div>
+                        <div class="tree-option" data-value="rack3">Стеллаж 3</div>
+                      </div>
+                    </div>
+                    <div class="tree-level" id="sectionLevel" style="display:none">
+                      <div class="tree-level-label"><i class="ti ti-grid-dots"></i>Секция</div>
+                      <div class="tree-options" id="sectionOptions"></div>
+                    </div>
+                    <div class="tree-level" id="shelfLevel" style="display:none">
+                      <div class="tree-level-label"><i class="ti ti-shelf"></i>Полка</div>
+                      <div class="tree-options" id="shelfOptions"></div>
+                    </div>
+                    <div class="location-summary" id="locationSummary">
+                      <i class="ti ti-map-pin"></i>
+                      <span id="locationSummaryText"></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Единица прихода</label>
+                  <select name="arrival_unit" id="arrivalUnit" class="form-select">
+                    <option value="m">метры (м)</option>
+                    <option value="kg">килограммы (кг)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-ruler-measure"></i>Параметры куска</div>
+              <div class="row g-3">
+                <div class="col-md-4 field-geometry" data-for="Труба,Профиль,Круг,Квадрат,Шестигранник,Уголок">
+                  <label class="form-label">Длина, мм <span class="text-danger">*</span></label>
+                  <input type="number" name="piece_length_mm" id="pieceLength" class="form-control" placeholder="6000" value="6000">
+                  <div class="field-hint"><i class="ti ti-info-circle"></i><span>Стандарт: 6000 мм</span></div>
+                </div>
+                <div class="col-md-4 field-geometry" data-for="Лист">
+                  <label class="form-label">Ширина куска, мм <span class="text-danger">*</span></label>
+                  <input type="number" name="piece_width_mm" id="pieceWidth" class="form-control" placeholder="напр. 1500" value="1500">
+                </div>
+                <div class="col-md-4 field-geometry" data-for="Лист">
+                  <label class="form-label">Высота куска, мм <span class="text-danger">*</span></label>
+                  <input type="number" name="piece_height_mm" id="pieceHeight" class="form-control" placeholder="напр. 3000" value="3000">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Количество, шт <span class="text-danger">*</span></label>
+                  <div class="qty-input-wrap">
+                    <button type="button" class="qty-btn minus" id="qtyMinus"><i class="ti ti-minus"></i></button>
+                    <input type="number" name="quantity" id="quantityInput" class="form-control" value="1" min="1" step="1">
+                    <button type="button" class="qty-btn plus" id="qtyPlus"><i class="ti ti-plus"></i></button>
+                  </div>
+                  <div class="field-hint"><i class="ti ti-copy"></i><span>Сколько кусков принимаем</span></div>
+                </div>
+                <div class="col-md-4" id="weightField">
+                  <label class="form-label" id="weightLabel">Вес 1 шт, кг</label>
+                  <input type="number" step="0.001" name="weight_kg" id="weightInput" class="form-control" placeholder="0.000">
+                  <div class="field-hint" id="weightHint" style="display:none">
+                    <i class="ti ti-calculator"></i>
+                    <span id="weightHintText"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="receipt-summary" id="receiptSummary">
+                <div class="receipt-summary-title"><i class="ti ti-clipboard-check"></i>Итого к приёму</div>
+                <div class="receipt-summary-grid">
+                  <div class="receipt-summary-item">
+                    <span class="receipt-summary-label">Кол-во</span>
+                    <span class="receipt-summary-value" id="sumQty">—</span>
+                  </div>
+                  <div class="receipt-summary-item">
+                    <span class="receipt-summary-label">Длина 1 шт</span>
+                    <span class="receipt-summary-value" id="sumLength">—</span>
+                  </div>
+                  <div class="receipt-summary-item">
+                    <span class="receipt-summary-label">Общая длина</span>
+                    <span class="receipt-summary-value" id="sumTotalLength">—</span>
+                  </div>
+                  <div class="receipt-summary-item" id="sumWeightBlock" style="display:none">
+                    <span class="receipt-summary-label">Общий вес</span>
+                    <span class="receipt-summary-value" id="sumWeight">—</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-clipboard-list"></i>Детали приёма</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Заказ</label>
+                  <select name="order" class="form-select">
+                    <option value="">— без заказа —</option>
+                    <option value="1">Заказ №101</option>
+                    <option value="2">Нужды производства</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Комментарий</label>
+                  <textarea name="comment" class="form-control" rows="2" placeholder="Накладная, поставщик, примечание..."></textarea>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" id="backBtn">
+              <i class="ti ti-arrow-left me-1"></i>Назад
+            </button>
+            <button type="submit" class="btn btn-primary">
+              <i class="ti ti-check me-1"></i>Принять
+            </button>
+          </div>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
