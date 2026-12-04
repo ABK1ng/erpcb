@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
 
 app_name = 'warehouse'
@@ -11,8 +11,15 @@ urlpatterns = [
     path('metal/', views.StubView.as_view(page_title='Остатки металла'), name='metal_stock'),
     path('goods/', views.StubView.as_view(page_title='Остатки товара'), name='goods_stock'),
 
-    # Операции
-    path('receipt/', views.StubView.as_view(page_title='Приёмка'), name='receipt'),
+    # Приёмка металла (реальная страница + модалка)
+    path('receipt/', views.receipt, name='receipt'),
+
+    # Движения — временная заглушка
     path('movements/', views.StubView.as_view(page_title='Движения'), name='movements'),
+
+    # Инвентаризация
     path('inventory/', views.StubView.as_view(page_title='Инвентаризация'), name='inventory_list'),
+
+    # JSON-API для формы приёмки
+    path('api/', include('warehouse.api_urls')),
 ]

@@ -53,7 +53,8 @@
 
       {# ---------- ШАГ 2: параметры ---------- #}
       <div class="step" id="step2">
-        <form id="receiptForm" novalidate>
+        <form id="receiptForm" method="post" action="{% url 'warehouse:api:receipt_create' %}" novalidate>
+          {% csrf_token %}
           <div class="modal-header">
             <div>
               <h5 class="modal-title">
@@ -112,10 +113,6 @@
                   <label class="form-label">Тип материала <span class="text-danger">*</span></label>
                   <select name="material_type" id="materialType" class="form-select" required>
                     <option value="">— выберите —</option>
-                    <option value="1">Чёрная сталь</option>
-                    <option value="2">Нержавеющая сталь</option>
-                    <option value="3">Алюминий</option>
-                    <option value="4">Медь</option>
                   </select>
                 </div>
                 <div class="col-md-6">
@@ -138,9 +135,6 @@
                   <label class="form-label">Склад <span class="text-danger">*</span></label>
                   <select name="warehouse" id="warehouse" class="form-select" required>
                     <option value="">— выберите —</option>
-                    <option value="1" data-has-locations="true">Лазер</option>
-                    <option value="2" data-has-locations="true">Основной</option>
-                    <option value="3" data-has-locations="false">Пилы</option>
                   </select>
                   <div class="field-hint" id="warehouseHint" style="display:none">
                     <i class="ti ti-info-circle"></i>
@@ -150,11 +144,7 @@
                   <div class="location-tree" id="locationTree">
                     <div class="tree-level" id="rackLevel">
                       <div class="tree-level-label"><i class="ti ti-layout-grid"></i>Стеллаж</div>
-                      <div class="tree-options" id="rackOptions">
-                        <div class="tree-option" data-value="rack1">Стеллаж 1</div>
-                        <div class="tree-option" data-value="rack2">Стеллаж 2</div>
-                        <div class="tree-option" data-value="rack3">Стеллаж 3</div>
-                      </div>
+                      <div class="tree-options" id="rackOptions"></div>
                     </div>
                     <div class="tree-level" id="sectionLevel" style="display:none">
                       <div class="tree-level-label"><i class="ti ti-grid-dots"></i>Секция</div>
@@ -243,10 +233,8 @@
               <div class="row g-3">
                 <div class="col-md-6">
                   <label class="form-label">Заказ</label>
-                  <select name="order" class="form-select">
+                  <select name="order" id="orderSelect" class="form-select">
                     <option value="">— без заказа —</option>
-                    <option value="1">Заказ №101</option>
-                    <option value="2">Нужды производства</option>
                   </select>
                 </div>
                 <div class="col-12">
