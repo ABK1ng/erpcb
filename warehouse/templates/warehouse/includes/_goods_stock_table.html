@@ -1,0 +1,50 @@
+<section class="wh-card stock-panel stock-table" aria-labelledby="goodsStockTitle">
+    <div class="wh-card-head">
+        <div class="wh-card-title-wrap">
+            <span class="wh-card-icon"><i class="ti ti-package" aria-hidden="true"></i></span>
+            <div>
+                <h2 class="wh-card-title" id="goodsStockTitle">Остатки по номенклатуре</h2>
+                <p class="wh-card-sub">Строк: <span data-count>{{ rows|length }}</span></p>
+            </div>
+        </div>
+        {% if filters.cleaned_data.warehouse %}
+        <span class="text-body-secondary small">Количество на складе «{{ filters.cleaned_data.warehouse }}»</span>
+        {% endif %}
+    </div>
+    <div class="wh-table-wrap">
+        <table class="wh-table" aria-labelledby="goodsStockTitle">
+            <thead>
+                <tr>
+                    <th scope="col">Вид товара</th>
+                    <th scope="col">Номенклатура</th>
+                    <th scope="col">Единица учёта</th>
+                    <th scope="col" class="num">Количество</th>
+                    <th scope="col">Склад</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td><span class="wh-item-kind">
+                        {% include 'warehouse/includes/_item_kind_icon.html' with nomenclature=row.nomenclature category='goods' only %}
+                        {{ row.nomenclature.kind.name }}
+                    </span></td>
+                    <td class="fw-semibold text-wrap">{{ row.name }}</td>
+                    <td>{{ row.nomenclature.kind.get_unit_display }}</td>
+                    <td class="num wh-qty">{{ row.quantity|floatformat:"-3" }}</td>
+                    <td class="text-wrap">{{ row.warehouses|join:", " }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5">
+                        <div class="wh-empty">
+                            <i class="ti ti-package-off" aria-hidden="true"></i>
+                            <p>{% if filters.errors %}Проверьте значения фильтров.{% else %}По выбранным фильтрам остатков нет.{% endif %}</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

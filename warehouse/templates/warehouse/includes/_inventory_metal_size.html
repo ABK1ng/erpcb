@@ -1,0 +1,5 @@
+{% if piece.length_mm is not None %}
+    {{ piece.length_mm }} мм
+{% else %}
+    {{ piece.width_mm }} × {{ piece.height_mm }} мм
+{% endif %}

@@ -1,0 +1,8 @@
+{% load warehouse_icons %}
+{% metal_kind_icons as kinds %}
+{% for name, icon in kinds %}
+<button type="button" class="{% if compact %}kind-btn-compact{% else %}kind-btn{% endif %}" data-kind="{{ name }}" data-icon="{{ icon }}">
+    <div class="kind-icon"><i class="ti {{ icon }}" aria-hidden="true"></i></div>
+    <div{% if not compact %} class="kind-label"{% endif %}>{{ name }}</div>
+</button>
+{% endfor %}

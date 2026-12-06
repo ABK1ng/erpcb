@@ -2,10 +2,11 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
 from warehouse.models import (
-    Warehouse, MetalKind, MaterialType, MaterialMark,
-    MetalNomenclature, MetalMovement,
+    Warehouse, MetalKind, MaterialType, MaterialMark, StorageLocation,
+    MetalNomenclature, MetalMovement, MetalPiece,
 )
 from warehouse.services.metal_calc import calc_weight_per_m
 from warehouse.services.receipt import receive_piece
@@ -105,19 +106,21 @@ class ReceivePieceTest(TestCase):
                 user='ivanov',
             )
 
-    def test_receive_into_location_required(self):
-        wh_laser, _ = Warehouse.objects.get_or_create(
-            code='laser',
-            defaults={'name': 'Лазер', 'kind': 'metal', 'has_locations': True},
+    def test_receive_on_addressed_warehouse_with_or_without_shelf(self):
+        warehouse = Warehouse.objects.create(
+            code='metal-addressed-test', name='Адресный склад', kind=Warehouse.Kind.METAL, has_locations=True,
         )
-        # Если seed создал с has_locations=False — обновим
-        if not wh_laser.has_locations:
-            wh_laser.has_locations = True
-            wh_laser.save()
+        rack = StorageLocation.objects.create(warehouse=warehouse, location_type='rack', code='1')
+        section = StorageLocation.objects.create(warehouse=warehouse, location_type='section', parent=rack, code='1')
+        shelf = StorageLocation.objects.create(warehouse=warehouse, location_type='shelf', parent=section, code='1')
+        url = reverse('warehouse:api:receipt_create')
+        base = {'warehouse_id': warehouse.pk, 'nomenclature_id': self.nom_pipe.pk, 'length_mm': 6000}
 
-        with self.assertRaises(ValidationError):
-            receive_piece(
-                nomenclature=self.nom_sheet, warehouse=wh_laser,
-                dims={'width_mm': 3000, 'height_mm': 1500},
-                user='ivanov', storage_location=None,
-            )
+        for location, expected_status in ((None, 200), (rack.pk, 400), (shelf.pk, 200)):
+            with self.subTest(location=location):
+                response = self.client.post(url, {**base, 'location_id': location}, content_type='application/json')
+                self.assertEqual(response.status_code, expected_status, response.content)
+        self.assertCountEqual(
+            MetalPiece.objects.filter(warehouse=warehouse).values_list('storage_location_id', flat=True),
+            [None, shelf.pk],
+        )

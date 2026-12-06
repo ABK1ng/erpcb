@@ -10,10 +10,11 @@
 
     const modalEl = document.getElementById('receiptModal');
     if (!modalEl) return;
+    const notifications = window.warehouseNotifications;
 
-    const formEl = document.getElementById('receiptForm');
-    const API_BASE = (formEl && formEl.getAttribute('action'))
-        ? formEl.getAttribute('action').replace(/receipt\/$/, '')
+    const form = document.getElementById('receiptForm');
+    const API_BASE = (form && form.getAttribute('action'))
+        ? form.getAttribute('action').replace(/receipt\/$/, '')
         : '/warehouse/api/';
 
     const DEFAULT_LENGTH_MM = 6000;
@@ -21,7 +22,6 @@
     // --- DOM ---
     const step1 = document.getElementById('step1');
     const step2 = document.getElementById('step2');
-    const form  = document.getElementById('receiptForm');
     const backBtn = document.getElementById('backBtn');
     const kindTitle = document.getElementById('kindTitle');
     const kindIcon  = document.getElementById('kindIcon');
@@ -108,7 +108,7 @@
             DB.loaded = true;
         } catch (err) {
             console.error('Не удалось загрузить справочники:', err);
-            nomenclatureHint.textContent = 'Ошибка загрузки справочников из БД';
+            notifications.show('danger', 'Не удалось загрузить справочники металла.');
         } finally {
             DB.loading = false;
         }
@@ -134,6 +134,7 @@
 
     // Справочники грузим сразу (модалка может быть открыта с любой страницы)
     loadDictionaries();
+    updateCompactButtons(currentKind);
 
     // --- Шаг 1 ---
     document.querySelectorAll('#step1 .kind-btn').forEach(btn => {
@@ -147,9 +148,6 @@
     // --- Шаг 2 (переключение вида) ---
     document.querySelectorAll('#step2 .kind-btn-compact').forEach(btn => {
         btn.addEventListener('click', () => {
-            document.querySelectorAll('#step2 .kind-btn-compact')
-                .forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
             selectKind(btn.dataset.kind, btn.dataset.icon);
         });
     });
@@ -181,6 +179,13 @@
         updateWeightRequirement();
         refreshNomenclatures();
         updateSummary();
+        updateCompactButtons(kind);
+    }
+
+    function updateCompactButtons(kind) {
+        document.querySelectorAll('#step2 .kind-btn-compact').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.kind === kind);
+        });
     }
 
     // --- Каскадные селекты (данные из БД) ---
@@ -213,6 +218,7 @@
             setNoms(data.items);
         } catch (err) {
             console.error('Не удалось загрузить номенклатуру:', err);
+            notifications.show('danger', 'Не удалось загрузить номенклатуру металла.');
         }
         updateNomenclature();
     }
@@ -232,7 +238,8 @@
             .then(d => applyNomenclatureOptions(d.items, markId))
             .catch(err => {
                 console.error('Не удалось загрузить номенклатуру:', err);
-                nomenclatureHint.textContent = 'Ошибка загрузки номенклатуры';
+                nomenclatureHint.textContent = 'Номенклатура недоступна.';
+                notifications.show('danger', 'Не удалось загрузить номенклатуру металла.');
             });
     }
 
@@ -304,26 +311,30 @@
         const selected = warehouse.options[warehouse.selectedIndex];
         const hasLocations = selected && selected.dataset.hasLocations === 'true';
         resetLocationTree();
+        locationTree.classList.remove('show');
 
         if (!selected || selected.value === '') {
-            locationTree.classList.remove('show');
             warehouseHint.style.display = 'none';
             return;
         }
         if (hasLocations) {
             try {
                 const tree = await loadLocationTree(selected.value);
+                if (warehouse.value !== selected.value) return;
                 renderRacks(tree);
-                locationTree.classList.add('show');
-                warehouseHintText.textContent = 'Выберите стеллаж → секцию → полку';
+                locationTree.classList.toggle('show', tree.length > 0);
+                warehouseHintText.textContent = tree.length
+                    ? 'По желанию выберите стеллаж → секцию → полку. Можно принять металл без адреса.'
+                    : 'На складе нет доступных стеллажей. Можно принять металл без адреса.';
                 warehouseHint.style.display = 'flex';
             } catch (err) {
+                if (warehouse.value !== selected.value) return;
                 console.error('Не удалось загрузить локации:', err);
-                warehouseHintText.textContent = 'Ошибка загрузки локаций склада';
+                warehouseHintText.textContent = 'Можно принять металл без адреса.';
                 warehouseHint.style.display = 'flex';
+                notifications.show('danger', 'Не удалось загрузить адреса склада.');
             }
         } else {
-            locationTree.classList.remove('show');
             warehouseHintText.textContent = 'На этом складе адресное хранение не применяется';
             warehouseHint.style.display = 'flex';
         }
@@ -362,6 +373,7 @@
 
                 const sectionOptions = document.getElementById('sectionOptions');
                 sectionOptions.innerHTML = '';
+                document.getElementById('shelfOptions').innerHTML = '';
                 (rack._sections || []).forEach(section => {
                     const el = document.createElement('div');
                     el.className = 'tree-option';
@@ -403,9 +415,10 @@
 
                 shelfOptions.querySelectorAll('.tree-option').forEach(shelf => {
                     shelf.addEventListener('click', () => {
+                        const select = !shelf.classList.contains('selected');
                         shelfOptions.querySelectorAll('.tree-option')
                             .forEach(s => s.classList.remove('selected'));
-                        shelf.classList.add('selected');
+                        shelf.classList.toggle('selected', select);
                         updateLocationSummary();
                     });
                 });
@@ -509,18 +522,9 @@
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        if (!form.checkValidity()) {
-            form.reportValidity();
-            return;
-        }
+        if (!notifications.validate(form)) return;
 
         const shelf = selectedShelf();
-        const whSelected = warehouse.options[warehouse.selectedIndex];
-        const whHasLocations = whSelected && whSelected.dataset.hasLocations === 'true';
-        if (whHasLocations && !shelf) {
-            alert('Выберите локацию: стеллаж → секция → полку');
-            return;
-        }
 
         const payload = {
             nomenclature_id: parseInt(nomenclature.value, 10),
@@ -548,20 +552,21 @@
                 },
                 body: JSON.stringify(payload),
             });
-            const result = await resp.json();
+            const result = await resp.json().catch(() => null);
 
-            if (resp.ok && result.ok) {
+            if (resp.ok && result?.ok) {
                 const p = result.piece;
                 const where = p.location ? ` (${p.location})` : '';
-                alert(`✅ Принято на склад «${p.warehouse}»${where}:\n` +
+                const m = bootstrap.Modal.getInstance(modalEl); if (m) m.hide();
+                document.dispatchEvent(new Event('warehouse:metal-movements-changed'));
+                notifications.show('success', `Принято на склад «${p.warehouse}»${where}: ` +
                       `${p.nomenclature} — ${result.received} шт`);
-                bootstrap.Modal.getInstance(modalEl).hide();
             } else {
-                alert(`⚠️ ${result.error || 'Ошибка приёма металла'}`);
+                notifications.show('danger', result?.error || 'Не удалось принять металл.');
             }
         } catch (err) {
             console.error(err);
-            alert('⚠️ Сервер недоступен. Попробуйте ещё раз.');
+            notifications.show('danger', 'Сервер недоступен. Попробуйте ещё раз.');
         } finally {
             setSubmitting(false);
         }
@@ -573,9 +578,10 @@
         step2.classList.remove('active');
         step1.classList.add('active');
 
-        document.querySelectorAll('#step2 .kind-btn-compact').forEach((btn, i) => {
-            btn.classList.toggle('active', i === 0);
+        document.querySelectorAll('#step2 .kind-btn-compact').forEach((btn) => {
+            btn.classList.remove('active');
         });
+        updateCompactButtons('Лист');
 
         currentKind = 'Лист';
         kindTitle.textContent = 'Лист';

@@ -1,7 +1,9 @@
-<section class="wh-card" data-color="orange" data-wh-table>
-    <div class="wh-card-head">
+<section class="wh-card" data-color="orange" data-wh-table
+         data-refresh-url="{% url 'warehouse:metal_movements_card_partial' %}"
+         data-refresh-event="warehouse:metal-movements-changed">
+    <div class="wh-card-head" id="metalMovementsCard">
         <div class="wh-card-title-wrap">
-            <span class="wh-card-icon"><i class="ti ti-boxes"></i></span>
+            <span class="wh-card-icon"><i class="ti ti-dimensions"></i></span>
             <div>
                 <h3 class="wh-card-title">Металл</h3>
                 <p class="wh-card-sub">Движения металлопроката · <span data-count>0</span> записей</p>
@@ -31,7 +33,81 @@
                     <th class="col-user" scope="col">Сотрудник</th>
                 </tr>
             </thead>
-            <tbody data-rows id="metalBody"></tbody>
+            <tbody data-rows id="metalBody">
+                {% for g in metal_movement_groups %}
+                <tr data-type="{% if g.type == 'receipt' %}in{% else %}out{% endif %}">
+                    <td class="col-date">
+                        <span class="wh-cell-main">{{ g.created_at|date:'d.n.Y' }}</span>
+                        <span class="wh-cell-sub">{{ g.created_at|time:'H:i' }}</span>
+                    </td>
+                    <td class="col-op">
+                        {% if g.type == 'receipt' %}
+                        <span class="wh-badge wh-badge--in"><i class="ti ti-arrow-down-left"></i><span>Принятие</span></span>
+                        {% else %}
+                        <span class="wh-badge wh-badge--out"><i class="ti ti-arrow-up-right"></i><span>Списание</span></span>
+                        {% endif %}
+                    </td>
+                    <td class="col-nom">
+                        <span class="wh-item-kind">
+                            {% include 'warehouse/includes/_item_kind_icon.html' with nomenclature=g.nomenclature category='metal' only %}
+                            <span class="wh-cell-main">{{ g.nomenclature.name_display }}</span>
+                        </span>
+                    </td>
+                    <td class="col-mark">
+                        <span class="wh-cell-main">{{ g.nomenclature.mark.name }}</span>
+                        {% if g.nomenclature.kind.name == 'Лист' %}
+                        <span class="wh-cell-sub">{{ g.nomenclature.thickness_mm }} мм</span>
+                        {% elif g.nomenclature.kind.name == 'Труба' %}
+                        <span class="wh-cell-sub">Ø{{ g.nomenclature.diameter_mm }}×{{ g.nomenclature.thickness_mm }}</span>
+                        {% elif g.nomenclature.kind.name == 'Профиль' %}
+                        <span class="wh-cell-sub">{{ g.nomenclature.width_mm }}×{{ g.nomenclature.height_mm }}×{{ g.nomenclature.thickness_mm }}</span>
+                        {% elif g.nomenclature.kind.name == 'Круг' %}
+                        <span class="wh-cell-sub">Ø{{ g.nomenclature.diameter_mm }}</span>
+                        {% elif g.nomenclature.kind.name == 'Квадрат' %}
+                        <span class="wh-cell-sub">{{ g.nomenclature.width_mm }}×{{ g.nomenclature.height_mm }}</span>
+                        {% else %}
+                        <span class="wh-cell-sub">{{ g.nomenclature.kind.name }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="col-qty num">
+                        {% if g.total_weight_kg %}
+                        <span class="wh-qty wh-qty--{% if g.type == 'receipt' %}in{% else %}out{% endif %}">
+                            {% if g.type == 'receipt' %}+{% else %}−{% endif %}{{ g.total_weight_kg }}
+                        </span>
+                        <span class="wh-unit">кг</span>
+                        {% elif g.nomenclature.kind.name == 'Лист' %}
+                        <span class="wh-qty wh-qty--{% if g.type == 'receipt' %}in{% else %}out{% endif %}">
+                            {% if g.type == 'receipt' %}+{% else %}−{% endif %}{{ g.count }}
+                        </span>
+                        <span class="wh-unit">шт</span>
+                        {% elif g.total_length_mm %}
+                        <span class="wh-qty wh-qty--{% if g.type == 'receipt' %}in{% else %}out{% endif %}">
+                            {% if g.type == 'receipt' %}+{% else %}−{% endif %}{{ g.total_length_mm }}
+                        </span>
+                        <span class="wh-unit">мм</span>
+                        <span class="wh-qty-extra">({{ g.count }} шт)</span>
+                        {% else %}
+                        <span class="wh-qty wh-qty--{% if g.type == 'receipt' %}in{% else %}out{% endif %}">—</span>
+                        <span class="wh-unit"></span>
+                        {% endif %}
+                    </td>
+                    <td class="col-warehouse">{{ g.warehouse.name }}</td>
+                    <td class="col-order"><span class="wh-doc">{{ g.order.number|default:'—' }}</span></td>
+                    <td class="col-user">
+                        <span class="wh-user">{{ g.user_ref }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8">
+                        <div class="wh-empty">
+                            <i class="ti ti-boxes"></i>
+                            <p>Движений по металлу пока нет</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
             <tbody data-empty hidden>
                 <tr>
                     <td colspan="8">
@@ -46,6 +122,6 @@
     </div>
 
     <div class="wh-card-foot">
-        <a href="{% url 'warehouse:movements' %}">Все движения <i class="ti ti-arrow-right"></i></a>
+        <a href="{% url 'warehouse:metal_movements' %}">Все движения <i class="ti ti-arrow-right"></i></a>
     </div>
 </section>

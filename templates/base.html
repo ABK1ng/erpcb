@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
 
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 
@@ -56,11 +56,7 @@
                 <i class="ti ti-package nav-icon"></i>
                 <span class="nav-label">Остатки товара</span>
             </a>
-            <a class="nav-link {% nav_active 'receipt' %}" href="{% url 'warehouse:receipt' %}" title="Приёмка">
-                <i class="ti ti-truck-loading nav-icon"></i>
-                <span class="nav-label">Приёмка</span>
-            </a>
-            <a class="nav-link {% nav_active 'movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
+            <a class="nav-link {% nav_active 'movements' 'metal_movements' 'goods_movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
                 <i class="ti ti-arrows-exchange nav-icon"></i>
                 <span class="nav-label">Движения</span>
             </a>

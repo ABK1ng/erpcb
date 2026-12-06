@@ -19,34 +19,7 @@
         </div>
         <div class="modal-body">
           <div class="kind-grid">
-            <button class="kind-btn" data-kind="Лист" data-icon="ti-file">
-              <div class="kind-icon"><i class="ti ti-file"></i></div>
-              <div class="kind-label">Лист</div>
-            </button>
-            <button class="kind-btn" data-kind="Труба" data-icon="ti-circle-dotted">
-              <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
-              <div class="kind-label">Труба</div>
-            </button>
-            <button class="kind-btn" data-kind="Профиль" data-icon="ti-square">
-              <div class="kind-icon"><i class="ti ti-square"></i></div>
-              <div class="kind-label">Профиль</div>
-            </button>
-            <button class="kind-btn" data-kind="Круг" data-icon="ti-circle">
-              <div class="kind-icon"><i class="ti ti-circle"></i></div>
-              <div class="kind-label">Круг</div>
-            </button>
-            <button class="kind-btn" data-kind="Квадрат" data-icon="ti-square-rounded">
-              <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
-              <div class="kind-label">Квадрат</div>
-            </button>
-            <button class="kind-btn" data-kind="Шестигранник" data-icon="ti-hexagon">
-              <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
-              <div class="kind-label">Шестигранник</div>
-            </button>
-            <button class="kind-btn" data-kind="Уголок" data-icon="ti-corner-down-left">
-              <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
-              <div class="kind-label">Уголок</div>
-            </button>
+            {% include 'warehouse/includes/_metal_kind_buttons.html' only %}
           </div>
         </div>
       </div>
@@ -76,34 +49,7 @@
           <div class="modal-body">
 
             <div class="kind-grid-compact">
-              <button type="button" class="kind-btn-compact active" data-kind="Лист" data-icon="ti-file">
-                <div class="kind-icon"><i class="ti ti-file"></i></div>
-                <div>Лист</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Труба" data-icon="ti-circle-dotted">
-                <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
-                <div>Труба</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Профиль" data-icon="ti-square">
-                <div class="kind-icon"><i class="ti ti-square"></i></div>
-                <div>Профиль</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Круг" data-icon="ti-circle">
-                <div class="kind-icon"><i class="ti ti-circle"></i></div>
-                <div>Круг</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Квадрат" data-icon="ti-square-rounded">
-                <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
-                <div>Квадрат</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Шестигранник" data-icon="ti-hexagon">
-                <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
-                <div>Шестигранник</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Уголок" data-icon="ti-corner-down-left">
-                <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
-                <div>Уголок</div>
-              </button>
+              {% include 'warehouse/includes/_metal_kind_buttons.html' with compact=True only %}
             </div>
 
             <div class="form-card">

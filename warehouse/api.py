@@ -4,6 +4,7 @@
 списки dict c 'id' / 'name', деревья локаций.
 """
 import json
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -14,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import (
     Warehouse, StorageLocation, MetalKind, MaterialType, MaterialMark,
-    MetalNomenclature, Order,
+    MetalMovement, MetalNomenclature, Order,
 )
 from .services.receipt import receive_pieces_batch
 
@@ -59,12 +60,14 @@ def api_material_types(request):
 def api_marks(request):
     """Марки, для которых существует номенклатура металла.
 
-    Опционально ?type=<id> — фильтр по типу материала.
+    Опциональные фильтры: type (ID типа), kind (название вида).
     """
     nom_qs = MetalNomenclature.objects.all()
     type_id = request.GET.get('type')
     if type_id:
         nom_qs = nom_qs.filter(type_id=type_id)
+    if kind_name := request.GET.get('kind'):
+        nom_qs = nom_qs.filter(kind__name=kind_name)
 
     marks = (
         MaterialMark.objects
@@ -82,7 +85,7 @@ def api_marks(request):
 
 @require_GET
 def api_nomenclatures(request):
-    """Номенклатуры металла. Параметры: kind (название вида), mark (id марки)."""
+    """Номенклатуры металла с фильтрами по виду, марке и типу материала."""
     kind_name = request.GET.get('kind', '')
     mark_id = request.GET.get('mark')
 
@@ -93,6 +96,8 @@ def api_nomenclatures(request):
     )
     if mark_id:
         qs = qs.filter(mark_id=mark_id)
+    if type_id := request.GET.get('type'):
+        qs = qs.filter(type_id=type_id)
 
     items = []
     for n in qs.order_by('diameter_mm', 'width_mm', 'thickness_mm', 'id'):
@@ -188,7 +193,7 @@ def receipt_create(request):
     Ожидает JSON:
       nomenclature_id  — id MetalNomenclature (обязательно)
       warehouse_id     — id Warehouse (обязательно)
-      location_id      — id StorageLocation (полка), если склад с адресами
+      location_id      — id StorageLocation (полка), опционально для адресного склада
       quantity         — кол-во кусков (по умолчанию 1)
       length_mm / width_mm / height_mm — габариты куска
       weight_kg        — вес 1 шт (для кг-номенклатуры)
@@ -215,11 +220,11 @@ def receipt_create(request):
         return JsonResponse({'ok': False, 'error': 'Склад не выбран или недоступен'}, status=400)
 
     storage_location = None
-    if warehouse.has_locations:
-        loc_id = body.get('location_id')
-        if not loc_id:
+    loc_id = body.get('location_id')
+    if loc_id not in (None, ''):
+        if not warehouse.has_locations:
             return JsonResponse(
-                {'ok': False, 'error': f'Склад «{warehouse.name}» требует выбора локации (стеллаж → секция → полка)'},
+                {'ok': False, 'error': f'На складе «{warehouse.name}» адресное хранение не применяется'},
                 status=400,
             )
         try:
@@ -229,11 +234,6 @@ def receipt_create(request):
             )
         except (StorageLocation.DoesNotExist, TypeError, ValueError):
             return JsonResponse({'ok': False, 'error': 'Локация не найдена на этом складе'}, status=400)
-    elif body.get('location_id'):
-        return JsonResponse(
-            {'ok': False, 'error': f'На складе «{warehouse.name}» адресное хранение не применяется'},
-            status=400,
-        )
 
     order = None
     if body.get('order_id'):
@@ -279,15 +279,7 @@ def receipt_create(request):
 
     try:
         with transaction.atomic():
-            # Движения, созданные сервисом в этом запросе (id до/после)
-            from .models import MetalMovement
-            before_ids = set(
-                MetalMovement.objects.filter(
-                    type=MetalMovement.Type.RECEIPT,
-                    nomenclature=nomenclature,
-                ).values_list('pk', flat=True)
-            )
-
+            batch_id = uuid.uuid4()
             pieces = receive_pieces_batch(
                 nomenclature=nomenclature,
                 warehouse=warehouse,
@@ -295,20 +287,11 @@ def receipt_create(request):
                 items=[dict(dims) for _ in range(quantity)],
                 storage_location=storage_location,
                 comment=comment,
+                batch_id=batch_id,
             )
 
             if order is not None:
-                new_movements = (
-                    MetalMovement.objects
-                    .filter(pk__in=[
-                        pk for pk in MetalMovement.objects.filter(
-                            type=MetalMovement.Type.RECEIPT,
-                            nomenclature=nomenclature,
-                        ).values_list('pk', flat=True)
-                        if pk not in before_ids
-                    ])
-                )
-                new_movements.update(order=order)
+                MetalMovement.objects.filter(batch_id=batch_id).update(order=order)
     except ValidationError as e:
         return JsonResponse({'ok': False, 'error': '; '.join(e.messages)}, status=400)
 

@@ -1,0 +1,22 @@
+{% extends "warehouse/stock.html" %}
+{% load static %}
+
+{% block stock_actions %}
+<button type="button" class="wh-btn-action wh-btn-action--neutral" data-bs-toggle="modal" data-bs-target="#receiptModal">
+    <i class="ti ti-truck-loading" aria-hidden="true"></i><span>Принять металл</span>
+</button>
+<button type="button" class="wh-btn-action wh-btn-action--danger" data-bs-toggle="modal" data-bs-target="#writeoffModal">
+    <i class="ti ti-arrow-up-circle" aria-hidden="true"></i><span>Списать металл</span>
+</button>
+{% endblock %}
+
+{% block warehouse_modals %}
+{% include "warehouse/includes/_receipt_modal.html" %}
+{% include "warehouse/includes/_modal_write_off_metal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'warehouse/js/receipt.js' %}"></script>
+<script src="{% static 'warehouse/js/write_off.js' %}"></script>
+{% endblock %}

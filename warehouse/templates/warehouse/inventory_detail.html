@@ -1,0 +1,127 @@
+{% extends 'warehouse/inventory_base.html' %}
+{% load static %}
+
+{% block warehouse_content %}
+{% if is_open %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status">
+    <span><strong>Склад закрыт на инвентаризацию.</strong> Приёмка и списание приостановлены.</span>
+    {% if not review %}<a class="btn btn-primary" href="?review=1">Проверить расхождения</a>{% endif %}
+</div>
+{% else %}
+<div class="wh-card stock-panel d-flex flex-wrap justify-content-between align-items-center p-3 gap-2">
+    <span><strong>{{ session.get_status_display }}</strong>{% if session.closed_at %} · {{ session.closed_at|date:'d.m.Y H:i' }}{% endif %}</span>
+    {% if session.status == 'closed' %}<a class="btn stock-reset" href="{% url 'warehouse:movements' %}?inventory={{ session.pk }}">Движения инвентаризации</a>{% endif %}
+</div>
+{% endif %}
+
+{% if review %}
+<section class="wh-card stock-panel stock-table" aria-labelledby="inventoryReviewTitle">
+    <div class="wh-card-head"><h2 class="wh-card-title" id="inventoryReviewTitle">Расхождения</h2></div>
+    <div class="wh-table-wrap" role="region" tabindex="0" aria-label="Расхождения при пересчёте">
+        <table class="wh-table">
+            <thead><tr><th>Номенклатура</th><th class="num">По учёту</th><th class="num">По факту</th><th class="num">Разница</th></tr></thead>
+            <tbody>
+                {% for row in differences %}
+                <tr>
+                    <td><span class="wh-cell-main">{{ row.item.nomenclature.name_display }}</span>
+                        {% if row.category == 'metal' %}<span class="wh-cell-sub">{% include 'warehouse/includes/_inventory_metal_size.html' with piece=row.item %}</span>{% endif %}
+                    </td>
+                    <td class="num text-nowrap">{{ row.expected|floatformat:'-3' }} {{ row.unit }}</td>
+                    <td class="num text-nowrap">{{ row.actual|floatformat:'-3' }} {{ row.unit }}</td>
+                    <td class="num text-nowrap">
+                        {% if row.delta > 0 %}<span class="wh-badge wh-badge--in">Излишек</span> +{% else %}<span class="wh-badge wh-badge--out">Недостача</span> {% endif %}{{ row.delta|floatformat:'-3' }} {{ row.unit }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4"><div class="wh-empty"><p>Расхождений по количеству и размерам нет.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <form class="p-3" method="post" action="?review=1">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="close">
+        <input type="hidden" name="revision" value="{{ session.revision }}">
+        <p class="small text-body-secondary">После закрытия фактические данные заменят остатки на складе, а расхождения появятся в журнале движений.</p>
+        {% if not metal_lines and not goods_lines %}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="confirmEmpty" name="confirm_empty" required>
+            <label class="form-check-label" for="confirmEmpty">Подтверждаю, что на складе нет остатков.</label>
+        </div>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Закрыть и обновить остатки</button>
+            <a class="btn stock-reset" href="{% url 'warehouse:inventory_detail' session.pk %}">Вернуться к пересчёту</a>
+        </div>
+    </form>
+</section>
+{% elif is_open %}
+<div class="row g-3 align-items-start">
+    {% for category, form in count_forms.items %}
+    <div class="{% if count_forms|length == 2 %}col-lg-6{% else %}col-lg-8{% endif %}">
+        <section class="wh-card stock-panel" id="{{ category }}-count" aria-labelledby="{{ category }}CountTitle">
+            <div class="wh-card-head">
+                <h2 class="wh-card-title" id="{{ category }}CountTitle">{% if category == 'metal' %}Добавить металл{% else %}Добавить товар{% endif %}</h2>
+            </div>
+            <form method="post" class="p-3" data-inventory-count="{{ category }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="{{ category }}">
+                {% include 'warehouse/includes/_inventory_fields.html' %}
+                <button class="btn btn-primary" type="submit">Добавить в пересчёт</button>
+            </form>
+        </section>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<section class="wh-card stock-panel stock-table" id="fact" aria-labelledby="inventoryFactTitle">
+    <div class="wh-card-head"><h2 class="wh-card-title" id="inventoryFactTitle">Фактические остатки</h2></div>
+    <div class="wh-table-wrap" role="region" aria-label="Фактические остатки" tabindex="0">
+        <table class="wh-table">
+            <thead><tr><th>Номенклатура</th><th>Размер</th><th>Полка</th><th class="num">Количество</th>{% if is_open and not review %}<th>Действие</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for row in metal_lines %}
+                <tr>
+                    <td><span class="wh-cell-main">{{ row.nomenclature.name_display }}</span><span class="wh-cell-sub">Металл</span></td>
+                    <td class="text-nowrap">{% include 'warehouse/includes/_inventory_metal_size.html' with piece=row %}</td>
+                    <td>{{ row.storage_location.full_code|default:'—' }}</td>
+                    <td class="num text-nowrap">{{ row.count }} шт.
+                        {% if row.weight_kg is not None %}<span class="wh-cell-sub">{{ row.weight_kg|floatformat:'-3' }} кг за кусок</span>{% endif %}
+                    </td>
+                    {% if is_open and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='metal' %}{% endif %}
+                </tr>
+                {% endfor %}
+                {% for row in goods_lines %}
+                <tr>
+                    <td><span class="wh-cell-main">{{ row.nomenclature.name_display }}</span><span class="wh-cell-sub">Товар</span></td>
+                    <td>—</td><td>{{ row.storage_location.full_code|default:'—' }}</td>
+                    <td class="num text-nowrap">
+                        {% if row.length_mm is not None %}{{ row.length_mm }} мм{% else %}{{ row.quantity|floatformat:'-3' }} {{ row.nomenclature.kind.get_unit_display }}{% endif %}
+                    </td>
+                    {% if is_open and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='goods' %}{% endif %}
+                </tr>
+                {% endfor %}
+                {% if not metal_lines and not goods_lines %}
+                <tr><td colspan="{% if is_open and not review %}5{% else %}4{% endif %}"><div class="wh-empty"><p>Пока ничего не внесено.</p></div></td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if is_open and not review %}
+<details class="wh-card stock-panel p-3">
+    <summary>Отменить инвентаризацию</summary>
+    <p class="small text-body-secondary mt-2">Склад откроется для операций с прежними остатками.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-outline-danger btn-sm" type="submit" name="action" value="cancel">Подтвердить отмену</button>
+    </form>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if is_open and not review %}<script src="{% static 'warehouse/js/inventory.js' %}" defer></script>{% endif %}
+{% endblock %}

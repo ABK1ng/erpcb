@@ -1,221 +1,165 @@
-<div class="modal-header">
-    <h5 class="modal-title text-warning"><i class="ti ti-cut me-2"></i>Списать металл</h5>
-    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<div class="modal fade" id="writeoffModal" tabindex="-1" aria-label="Списание металла">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="step active" data-writeoff-kinds>
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title">Списание металла</h5>
+            <div class="step-indicator mt-2">
+              <div class="step-dot active">1</div>
+              <div class="step-line"></div>
+              <div class="step-dot">2</div>
+              <span class="ms-2">Выберите вид металла</span>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <div class="kind-grid">
+            {% include 'warehouse/includes/_metal_kind_buttons.html' only %}
+          </div>
+        </div>
+      </div>
+
+      <div class="step" data-writeoff-details>
+        <form id="writeoffForm" method="post" action="{% url 'warehouse:api:write_off_create' %}" novalidate
+              data-types-url="{% url 'warehouse:api:material_types' %}"
+              data-marks-url="{% url 'warehouse:api:marks' %}"
+              data-nomenclatures-url="{% url 'warehouse:api:nomenclatures' %}"
+              data-pieces-url="{% url 'warehouse:api:metal_pieces' %}"
+              data-orders-url="{% url 'warehouse:api:orders' %}">
+          {% csrf_token %}
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title">
+                Списание: <span class="kind-badge"><i data-writeoff-icon></i><span data-writeoff-kind></span></span>
+              </h5>
+              <div class="step-indicator mt-2">
+                <div class="step-dot done"><i class="ti ti-check"></i></div>
+                <div class="step-line" style="background: var(--aps-green)"></div>
+                <div class="step-dot active">2</div>
+                <span class="ms-2">Кусок → размеры → кто списал</span>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+          </div>
+
+          <div class="modal-body">
+            <div class="kind-grid-compact" data-writeoff-kind-switch></div>
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-tag"></i>Номенклатура</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="writeoffMaterialType">Тип материала <span class="text-danger">*</span></label>
+                  <select id="writeoffMaterialType" name="material_type" class="form-select" required disabled>
+                    <option value="">— выберите тип —</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="writeoffMark">Марка <span class="text-danger">*</span></label>
+                  <select id="writeoffMark" name="material_mark" class="form-select" required disabled>
+                    <option value="">— сначала выберите тип —</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="writeoffNomenclature">Номенклатура <span class="text-danger">*</span></label>
+                  <select id="writeoffNomenclature" name="nomenclature" class="form-select" required disabled>
+                    <option value="">— сначала выберите марку —</option>
+                  </select>
+                  <div class="field-hint"><i class="ti ti-info-circle" aria-hidden="true"></i>Показываются позиции выбранного вида и марки</div>
+                </div>
+              </div>
+            </div>
+
+            <fieldset class="form-card">
+              <legend class="form-card-title">
+                <i class="ti ti-box"></i>Кусок на складе
+                <span class="count-pill" data-writeoff-count hidden></span>
+              </legend>
+              <div class="empty-state" data-writeoff-pieces-status role="status">
+                <i class="ti ti-hand-click" aria-hidden="true"></i>
+                <span>Выберите тип, марку и номенклатуру, чтобы увидеть куски с их размерами.</span>
+              </div>
+              <div data-writeoff-pieces-panel hidden>
+                <div class="pieces-toolbar">
+                  <select class="form-select" data-writeoff-warehouse aria-label="Склад">
+                    <option value="">Все склады</option>
+                  </select>
+                  <select class="form-select" data-writeoff-sort aria-label="Сортировка кусков">
+                    <option value="long">Сначала длинные / крупные</option>
+                    <option value="short">Сначала обрезки</option>
+                    <option value="id">По ID куска</option>
+                  </select>
+                </div>
+                <div class="size-chips" data-writeoff-sizes></div>
+                <div class="pieces-list" data-writeoff-pieces></div>
+                <div class="field-hint mt-2" role="status" data-writeoff-shown></div>
+              </div>
+            </fieldset>
+
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-cut"></i>Параметры списания</div>
+              <fieldset class="mb-3" data-writeoff-cut disabled>
+                <div class="col-md-6" data-writeoff-length>
+                  <label class="form-label" for="writeoffLength">Сколько отрезаем, мм</label>
+                  <input id="writeoffLength" name="cut_length_mm" class="form-control" type="number" min="1" step="1"
+                         placeholder="Пусто = весь кусок" aria-describedby="writeoffLengthHint">
+                  <div class="field-hint" id="writeoffLengthHint">Оставьте поле пустым, чтобы списать весь кусок.</div>
+                </div>
+                <div data-writeoff-sheet hidden>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label" for="writeoffWidth">Ширина остатка, мм</label>
+                      <input id="writeoffWidth" name="remaining_width_mm" class="form-control" type="number" min="1" step="1"
+                             aria-describedby="writeoffSheetHint">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="writeoffHeight">Высота остатка, мм</label>
+                      <input id="writeoffHeight" name="remaining_height_mm" class="form-control" type="number" min="1" step="1"
+                             aria-describedby="writeoffSheetHint">
+                    </div>
+                  </div>
+                  <div class="field-hint" id="writeoffSheetHint">Укажите размеры прямоугольника, который останется. Пустые поля списывают весь лист.</div>
+                </div>
+              </fieldset>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="writeoffUser">Кто списал <span class="text-danger">*</span></label>
+                  <input id="writeoffUser" name="user_ref" class="form-control" autocomplete="name" maxlength="150"
+                         placeholder="ФИО ответственного" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="writeoffOrder">Заказ / Проект</label>
+                  <select id="writeoffOrder" name="order_id" class="form-select">
+                    <option value="">— без заказа —</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="writeoffComment">Комментарий</label>
+                  <textarea id="writeoffComment" name="comment" class="form-control" rows="2" placeholder="Накладная, примечание…"></textarea>
+                </div>
+              </div>
+              <div class="writeoff-summary" data-writeoff-summary hidden>
+                <div class="writeoff-summary-title"><i class="ti ti-clipboard-x"></i>Итого к списанию</div>
+                <dl class="writeoff-summary-grid">
+                  <div><dt>Номенклатура</dt><dd data-summary="nomenclature"></dd></div>
+                  <div><dt>Кусок</dt><dd data-summary="piece"></dd></div>
+                  <div><dt>Отрезаем</dt><dd data-summary="cut"></dd></div>
+                  <div><dt>Остаток на складе</dt><dd data-summary="remainder"></dd></div>
+                  <div><dt>Кто списал</dt><dd data-summary="operator"></dd></div>
+                  <div class="highlight"><dt>Движения в БД</dt><dd data-summary="movements"></dd></div>
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-writeoff-back><i class="ti ti-arrow-left me-1"></i>Назад</button>
+            <button type="submit" class="btn btn-primary" disabled><i class="ti ti-check me-1"></i>Подтвердить списание</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 </div>
-
-<form hx-post="{% url 'warehouse:modal_write_off_metal' %}" 
-      hx-target="this" 
-      hx-swap="outerHTML"
-      x-data='metalWriteOffForm({{ nomenclatures_json|safe }})' 
-      x-init="init()">
-    
-    {% csrf_token %}
-    <div class="modal-body">
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger shadow-sm">{{ form.non_field_errors }}</div>
-        {% endif %}
-        {% if form.errors %}
-            <div class="alert alert-danger shadow-sm">
-                <strong>Ошибки:</strong>
-                <ul class="mb-0 mt-1">
-                    {% for field, errors in form.errors.items %}
-                        <li>{{ errors|join:", " }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-        {% endif %}
-
-        <label class="form-label mb-2">1. Что списываем?</label>
-        <div class="kind-selector mb-4">
-            <template x-for="kind in kindsList" :key="kind.id">
-                <button type="button" class="kind-btn" 
-                        :class="{'active': selectedKindId === kind.id}"
-                        @click="selectKind(kind.id, kind.name)">
-                    <span x-text="kind.name"></span>
-                </button>
-            </template>
-        </div>
-
-                <div class="row g-3" x-show="selectedKindId" x-cloak>
-            <!-- Номенклатура -->
-            <div class="col-md-12">
-                <label class="form-label">2. Номенклатура</label>
-                <select name="nomenclature" x-ref="nomSelect" class="form-select" @change="loadPieces()" required>
-                    <option value="">Выберите номенклатуру...</option>
-                </select>
-            </div>
-
-            <!-- Склад (откуда списываем) -->
-            <div class="col-md-6">
-                <label class="form-label">Склад (откуда берем кусок)</label>
-                <select name="warehouse" x-ref="warehouseSelect" class="form-select bg-light" readonly>
-                    <option value="">Сначала выберите тип...</option>
-                    {% for w in all_warehouses %}
-                    <option value="{{ w.pk }}" data-name="{{ w.name }}">{{ w.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Выбор конкретного куска -->
-            <div class="col-md-6">
-                <label class="form-label">3. Выберите кусок (где он лежит сейчас)</label>
-                <select name="piece" x-ref="pieceSelect" class="form-select" required>
-                    <option value="">Сначала выберите номенклатуру...</option>
-                </select>
-            </div>
-
-            <div class="col-12"><hr class="my-2"></div>
-
-            <!-- ПОЛЯ ОСТАТКА (динамические) -->
-            <div class="col-12">
-                <label class="form-label text-warning fw-bold">4. Что осталось после резки?</label>
-            </div>
-
-            <!-- Локация остатка (только для листа) -->
-            <div class="col-12" x-show="currentKindName === 'Лист'" x-cloak style="display: none;">
-                <label class="form-label">📍 Куда положить остаток листа?</label>
-                <!-- Выводим все полки через display_path -->
-                <select name="remaining_location" class="form-select">
-                    <option value="">Остаток не остается (удалить)</option>
-                    {% for loc in all_locations %}
-                    <option value="{{ loc.pk }}">{{ loc.display_path }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Для ЛИСТА -->
-            <div class="col-md-6" x-show="currentKindName === 'Лист'" x-cloak style="display: none;">
-                <label class="form-label">Остаток ширины (мм)</label>
-                <input type="number" name="remaining_width_mm" class="form-control">
-            </div>
-            <div class="col-md-6" x-show="currentKindName === 'Лист'" x-cloak style="display: none;">
-                <label class="form-label">Остаток высоты (мм)</label>
-                <input type="number" name="remaining_height_mm" class="form-control">
-            </div>
-
-            <!-- Для ПОГОНАЖА -->
-            <div class="col-12" x-show="currentKindName !== 'Лист' && currentKindName !== ''" x-cloak style="display: none;">
-                <label class="form-label">Остаток длины (мм)</label>
-                <input type="number" name="remaining_length_mm" class="form-control" placeholder="Оставьте пустым, если кусок израсходован полностью">
-            </div>
-
-            <!-- Заказ и Комментарий -->
-            <div class="col-md-6">
-                <label class="form-label">Заказ (опционально)</label>
-                {{ form.order }}
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Комментарий</label>
-                {{ form.comment }}
-            </div>
-        </div>
-    </div>
-
-    <div class="modal-footer">
-        <button type="button" class="btn btn-light shadow-sm" data-bs-dismiss="modal">Отмена</button>
-        <button type="submit" class="btn btn-warning shadow-sm px-4 text-white" :disabled="!selectedKindId">
-            <i class="ti ti-cut me-1"></i> Списать
-        </button>
-    </div>
-</form>
-
-<script>
-function metalWriteOffForm(initialNomenclatures) {
-    return {
-        selectedKindId: '',
-        currentKindName: '',
-        nomChoices: null,
-        pieceChoices: null,
-        initialized: false,
-        allNomenclatures: initialNomenclatures,
-        allPieces: [], // тут будем хранить загруженные куски
-        kindsList: [
-            {% for kind in all_kinds %}
-                { id: '{{ kind.pk }}', name: '{{ kind.name }}' },
-            {% endfor %}
-        ],
-
-        init() {
-            if (this.initialized) return;
-            this.initialized = true;
-            
-            this.nomChoices = new Choices(this.$refs.nomSelect, {
-                searchEnabled: true, itemSelectText: '', 
-                placeholderValue: 'Сначала выберите тип сверху',
-            });
-            this.nomChoices.setChoices([{ value: '', label: 'Сначала выберите тип сверху', placeholder: true }], 'value', 'label', true);
-            
-            this.pieceChoices = new Choices(this.$refs.pieceSelect, {
-                searchEnabled: true, itemSelectText: '', 
-                placeholderValue: 'Сначала выберите номенклатуру',
-            });
-
-        },
-
-        selectKind(id, name) {
-            this.selectedKindId = id;
-            this.currentKindName = name;
-            
-            if (!this.nomChoices) return;
-
-            // АВТОМАТИЧЕСКИЙ ВЫБОР СКЛАДА
-            const whSelect = this.$refs.warehouseSelect;
-            const options = Array.from(whSelect.options);
-            
-            if (name === 'Лист') {
-                const laserOpt = options.find(o => o.dataset.name && o.dataset.name.toLowerCase().includes('лазер'));
-                whSelect.value = laserOpt ? laserOpt.value : '';
-            } else {
-                const sawOpt = options.find(o => o.dataset.name && o.dataset.name.toLowerCase().includes('пила'));
-                whSelect.value = sawOpt ? sawOpt.value : '';
-            }
-
-            // Фильтруем номенклатуры
-            const filteredData = [{ value: '', label: 'Выберите номенклатуру...', placeholder: true }];
-            this.allNomenclatures.forEach(n => {
-                if (n.kindId === String(id)) filteredData.push({ value: n.id, label: n.label });
-            });
-            this.nomChoices.setChoices(filteredData, 'value', 'label', true);
-            this.nomChoices.setChoiceByValue('');
-            
-            // Сброс локации
-            if (this.$refs.locationSelect) {
-                this.$refs.locationSelect.value = '';
-            }
-
-            // Сбрасываем куски и локацию
-            this.allPieces = [];
-            this.pieceChoices.clearStore();
-            this.pieceChoices.setChoices([{ value: '', label: 'Сначала выберите номенклатуру', placeholder: true }], 'value', 'label', true);
-        },
-
-                loadPieces() {
-            const nomId = this.$refs.nomSelect.value;
-            const whId = this.$refs.warehouseSelect.value;
-
-            // Если номенклатура или склад не выбраны — показываем заглушку
-            if (!nomId || !whId) {
-                this.pieceChoices.clearStore();
-                this.pieceChoices.setChoices([{ value: '', label: 'Сначала выберите номенклатуру', placeholder: true }], 'value', 'label', true);
-                return;
-            }
-
-            // Запрос к API (без параметра location, так как мы ищем все куски на складе)
-            const url = `{% url 'warehouse:api_pieces' %}?nomenclature=${nomId}&warehouse=${whId}`;
-            
-            fetch(url)
-                .then(res => res.json())
-                .then(data => {
-                    this.allPieces = data.pieces;
-                    const filtered = [{ value: '', label: 'Выберите кусок...', placeholder: true }];
-                    if (data.pieces.length === 0) {
-                        filtered[0].label = 'Нет свободных кусков на этом складе';
-                    } else {
-                        data.pieces.forEach(p => filtered.push({ value: p.id, label: p.label }));
-                    }
-                    this.pieceChoices.setChoices(filtered, 'value', 'label', true);
-                });
-        },
-    }
-}
-</script>

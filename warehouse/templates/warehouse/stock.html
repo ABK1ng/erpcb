@@ -1,0 +1,64 @@
+{% extends "warehouse/base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} — APS ERP{% endblock %}
+
+{% block warehouse_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/receipt.css' %}">
+<link rel="stylesheet" href="{% static 'warehouse/css/write_off.css' %}">
+<link rel="stylesheet" href="{% static 'warehouse/css/stock.css' %}">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'warehouse:index' %}">Склад</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header align-items-center">
+    <h1 class="page-title">{{ page_title }}</h1>
+    <div class="wh-head-actions flex-wrap ms-auto">
+        {% block stock_actions %}{% endblock %}
+    </div>
+</div>
+{% endblock %}
+
+{% block warehouse_content %}
+<section class="wh-card stock-panel" aria-labelledby="stockFiltersTitle">
+    <div class="wh-card-head">
+        <div class="wh-card-title-wrap">
+            <span class="wh-card-icon"><i class="ti ti-filter" aria-hidden="true"></i></span>
+            <h2 class="wh-card-title" id="stockFiltersTitle">Фильтры остатков</h2>
+        </div>
+    </div>
+    <form class="stock-filters p-3" action="{% url stock_route %}" method="get"
+          data-results-url="{% url stock_table_route %}" data-refresh-event="{{ stock_refresh_event }}"
+          data-results-id="warehouseStockResults" data-error-id="warehouseStockError">
+        <div class="row g-3 align-items-end">
+            {% for field in filters %}
+            <div class="col-sm-6 col-lg-4 col-xxl">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+            </div>
+            {% endfor %}
+            <div class="col-sm-6 col-lg-4 col-xxl d-flex gap-2">
+                <noscript><button class="btn stock-reset" type="submit">Показать</button></noscript>
+                <a href="{% url stock_route %}" class="btn stock-reset" data-filter-reset>
+                    <i class="ti ti-filter-off me-1" aria-hidden="true"></i>Сбросить
+                </a>
+            </div>
+        </div>
+    </form>
+</section>
+<div id="warehouseStockError" class="alert alert-danger mb-0" role="alert" hidden>
+    Не удалось обновить остатки. Попробуйте ещё раз.
+</div>
+<div id="warehouseStockResults" role="region" aria-label="Результаты поиска остатков">
+    {% include stock_table_template %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% include "warehouse/includes/_notifications.html" %}
+<script src="{% static 'warehouse/js/filters.js' %}"></script>
+{% endblock %}

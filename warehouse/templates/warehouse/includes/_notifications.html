@@ -1,0 +1,10 @@
+{% load static %}
+<div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" id="warehouseNotifications" aria-live="polite"></div>
+<template id="warehouseNotificationTemplate">
+    <div class="alert alert-dismissible shadow-sm pe-auto d-flex align-items-start gap-2 mb-2" role="status">
+        <i class="ti" data-notification-icon aria-hidden="true"></i>
+        <span class="text-break" data-notification-message></span>
+        <button type="button" class="btn-close" aria-label="Закрыть уведомление"></button>
+    </div>
+</template>
+<script src="{% static 'warehouse/js/notifications.js' %}"></script>

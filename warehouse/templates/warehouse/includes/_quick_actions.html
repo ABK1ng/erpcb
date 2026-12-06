@@ -1,7 +1,3 @@
-{% comment %}
-Быстрые действия. Приём металла открывает модалку.
-Остальные пока ведут на существующие разделы.
-{% endcomment %}
 <section>
     <h2 class="wh-section-title">Быстрые действия</h2>
     <div class="wh-actions">
@@ -19,32 +15,37 @@
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
         </button>
 
-        {# Остальное — как было #}
-        <a class="wh-action" data-color="green" href="{% url 'warehouse:receipt' %}">
+        <button type="button" class="wh-action" data-color="green" data-bs-toggle="modal"
+                data-bs-target="#goodsMovementModal" data-goods-mode="receipt">
             <span class="wh-action-icon"><i class="ti ti-package-import"></i></span>
             <span class="wh-action-body">
                 <span class="wh-action-title">Принять товар</span>
                 <span class="wh-action-sub">Оприходование на склад</span>
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
-        </a>
+        </button>
 
-        <a class="wh-action" data-color="red" href="{% url 'warehouse:movements' %}">
-            <span class="wh-action-icon"><i class="ti ti-trending-down"></i></span>
+        <button type="button"
+                class="wh-action"
+                data-color="red"
+                data-bs-toggle="modal"
+                data-bs-target="#writeoffModal">
+            <span class="wh-action-icon"><i class="ti ti-arrow-up-circle"></i></span>
             <span class="wh-action-body">
                 <span class="wh-action-title">Списать металл</span>
                 <span class="wh-action-sub">Расход со склада</span>
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
-        </a>
+        </button>
 
-        <a class="wh-action" data-color="red" href="{% url 'warehouse:movements' %}">
+        <button type="button" class="wh-action" data-color="red" data-bs-toggle="modal"
+                data-bs-target="#goodsMovementModal" data-goods-mode="write-off">
             <span class="wh-action-icon"><i class="ti ti-package-export"></i></span>
             <span class="wh-action-body">
                 <span class="wh-action-title">Списать товар</span>
                 <span class="wh-action-sub">Расход со склада</span>
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
-        </a>
+        </button>
     </div>
 </section>

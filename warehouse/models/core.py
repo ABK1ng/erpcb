@@ -227,6 +227,7 @@ class InventorySession(models.Model):
     class Status(models.TextChoices):
         OPEN = 'open', 'Открыта'
         CLOSED = 'closed', 'Закрыта'
+        CANCELLED = 'cancelled', 'Отменена'
 
     warehouse = models.ForeignKey(
         Warehouse, on_delete=models.PROTECT, related_name='inventory_sessions',
@@ -237,6 +238,7 @@ class InventorySession(models.Model):
         max_length=10, choices=Status.choices, default=Status.OPEN,
     )
     closed_at = models.DateTimeField(null=True, blank=True)
+    revision = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         verbose_name = 'Инвентаризация'

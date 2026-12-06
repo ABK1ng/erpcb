@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/warehouse.css' %}">
+{% block warehouse_css %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<div class="wh-page">
+    {% block warehouse_header %}{% endblock %}
+    {% include "warehouse/includes/_warehouse_menu.html" %}
+    {% block warehouse_content %}{% endblock %}
+</div>
+{% block warehouse_modals %}{% endblock %}
+{% endblock %}

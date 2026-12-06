@@ -145,8 +145,6 @@ class GoodsPiece(models.Model):
                     'Кусок можно разместить только на полке (не на стеллаже или секции)'
                 )
 
-        if self.warehouse.has_locations and self.storage_location is None:
-            raise ValidationError('Для этого склада локация обязательна')
         if not self.warehouse.has_locations and self.storage_location is not None:
             raise ValidationError('Для этого склада локация не применяется')
 

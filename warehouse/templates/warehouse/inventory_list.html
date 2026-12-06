@@ -1,0 +1,70 @@
+{% extends 'warehouse/inventory_base.html' %}
+
+{% block warehouse_content %}
+<div class="row g-3 align-items-start">
+    <div class="col-lg-5">
+        <section class="wh-card stock-panel" aria-labelledby="inventoryStartTitle">
+            <div class="wh-card-head">
+                <h2 class="wh-card-title" id="inventoryStartTitle">Новый пересчёт</h2>
+            </div>
+            <div class="p-3">
+                {% if has_available or form.is_bound %}
+                <p class="small text-body-secondary">Приёмка и списание на выбранном складе будут приостановлены до завершения пересчёта.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    {% include 'warehouse/includes/_inventory_fields.html' %}
+                    <button class="btn btn-primary" type="submit">Начать инвентаризацию</button>
+                </form>
+                {% else %}
+                <p class="mb-0 text-body-secondary">Нет доступных складов для нового пересчёта.</p>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-7">
+        <section class="wh-card stock-panel" aria-labelledby="inventoryOpenTitle">
+            <div class="wh-card-head">
+                <h2 class="wh-card-title" id="inventoryOpenTitle">Пересчёты в работе</h2>
+            </div>
+            {% for item in open_sessions %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
+                <div>
+                    <span class="wh-cell-main">{{ item.warehouse.name }}</span>
+                    <span class="wh-cell-sub">№{{ item.pk }} · {{ item.responsible }} · {{ item.date|date:'d.m.Y H:i' }}</span>
+                </div>
+                <a class="btn stock-reset btn-sm" href="{% url 'warehouse:inventory_detail' item.pk %}">Продолжить</a>
+            </div>
+            {% empty %}
+            <p class="p-3 mb-0 text-body-secondary">Открытых пересчётов нет.</p>
+            {% endfor %}
+        </section>
+    </div>
+</div>
+
+<section class="wh-card stock-panel stock-table" aria-labelledby="inventoryHistoryTitle">
+    <div class="wh-card-head"><h2 class="wh-card-title" id="inventoryHistoryTitle">История инвентаризаций</h2></div>
+    <div class="wh-table-wrap" role="region" aria-label="История инвентаризаций" tabindex="0">
+        <table class="wh-table">
+            <thead><tr><th>Инвентаризация</th><th>Склад</th><th>Ответственный</th><th>Дата завершения</th><th>Статус</th></tr></thead>
+            <tbody>
+                {% for item in history %}
+                <tr>
+                    <td><a href="{% url 'warehouse:inventory_detail' item.pk %}">№{{ item.pk }}</a></td>
+                    <td>{{ item.warehouse.name }}</td><td>{{ item.responsible }}</td>
+                    <td>{{ item.closed_at|date:'d.m.Y H:i'|default:'—' }}</td><td>{{ item.get_status_display }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5"><div class="wh-empty"><p>Завершённых инвентаризаций пока нет.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if history.has_other_pages %}
+    <nav class="p-3 d-flex flex-wrap align-items-center gap-2" aria-label="Страницы истории">
+        {% if history.has_previous %}<a class="btn stock-reset btn-sm" href="?{% querystring page=history.previous_page_number %}" >Назад</a>{% endif %}
+        <span class="small">Страница {{ history.number }} из {{ history.paginator.num_pages }}</span>
+        {% if history.has_next %}<a class="btn stock-reset btn-sm" href="?{% querystring page=history.next_page_number %}">Далее</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

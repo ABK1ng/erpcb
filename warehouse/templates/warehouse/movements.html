@@ -1,0 +1,71 @@
+{% extends "warehouse/base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} — APS ERP{% endblock %}
+
+{% block warehouse_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/stock.css' %}">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'warehouse:index' %}">Склад</a></li>
+{% if movement_category %}<li class="breadcrumb-item"><a href="{% url 'warehouse:movements' %}">Движения</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <h1 class="page-title">{{ page_title }}</h1>
+</div>
+{% endblock %}
+
+{% block warehouse_content %}
+<nav class="d-flex flex-wrap gap-2" aria-label="Разделы движений">
+    {% for label, route, active in movement_tabs %}
+    <a class="btn btn-sm rounded-pill px-3 {% if active %}btn-primary{% else %}stock-reset{% endif %}"
+       href="{% url route %}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>
+<form class="wh-card stock-panel stock-filters p-3" method="get"
+      action="{% url movement_route %}" aria-label="Фильтры движений"
+      data-results-url="{% url movement_table_route %}"
+      data-results-id="warehouseMovementResults" data-error-id="warehouseMovementError">
+    <fieldset class="m-0">
+        <legend class="wh-card-title mb-3">Общие фильтры</legend>
+        <div class="row g-3">
+            {% for field in filters %}
+                {% if field.is_hidden %}
+                    {{ field }}
+                {% elif field.name not in filters.category_fields %}
+                    {% include 'warehouse/includes/_movement_filter_field.html' %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% if filters.category_fields %}
+    <fieldset class="m-0 mt-3 pt-3 border-top">
+        <legend class="wh-card-title mb-3">{% if movement_category == 'metal' %}Параметры металла{% else %}Параметры товара{% endif %}</legend>
+        <div class="row g-3">
+            {% for field in filters %}
+                {% if field.name in filters.category_fields %}{% include 'warehouse/includes/_movement_filter_field.html' %}{% endif %}
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% endif %}
+    <div class="d-flex gap-2 mt-3">
+        <noscript><button class="btn btn-primary" type="submit">Применить</button></noscript>
+        <a class="btn stock-reset" href="{% url movement_route %}" data-filter-reset>Сбросить</a>
+    </div>
+</form>
+
+<div id="warehouseMovementError" class="alert alert-danger mb-0" role="alert" hidden>
+    Не удалось обновить журнал. Попробуйте ещё раз.
+</div>
+<div id="warehouseMovementResults" role="region" aria-live="polite" aria-label="Результаты поиска движений">
+    {% include "warehouse/includes/_movement_results.html" %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'warehouse/js/filters.js' %}"></script>
+{% endblock %}

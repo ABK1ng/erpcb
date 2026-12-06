@@ -1,0 +1,23 @@
+{% extends 'warehouse/base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} — APS ERP{% endblock %}
+
+{% block warehouse_css %}
+<link rel="stylesheet" href="{% static 'warehouse/css/stock.css' %}">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'warehouse:index' %}">Склад</a></li>
+{% if session %}<li class="breadcrumb-item"><a href="{% url 'warehouse:inventory_list' %}">Инвентаризация</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ page_title }}</h1>
+        {% if session %}<p class="small text-body-secondary mb-0">{{ session.warehouse.name }} · {{ session.responsible }} · {{ session.date|date:'d.m.Y H:i' }}</p>{% endif %}
+    </div>
+</div>
+{% endblock %}

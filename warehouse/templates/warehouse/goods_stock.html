@@ -1,0 +1,22 @@
+{% extends "warehouse/stock.html" %}
+{% load static %}
+
+{% block stock_actions %}
+<button type="button" class="wh-btn-action wh-btn-action--neutral" data-bs-toggle="modal"
+        data-bs-target="#goodsMovementModal" data-goods-mode="receipt">
+    <i class="ti ti-package-import" aria-hidden="true"></i><span>Принять товар</span>
+</button>
+<button type="button" class="wh-btn-action wh-btn-action--danger" data-bs-toggle="modal"
+        data-bs-target="#goodsMovementModal" data-goods-mode="write-off">
+    <i class="ti ti-package-export" aria-hidden="true"></i><span>Списать товар</span>
+</button>
+{% endblock %}
+
+{% block warehouse_modals %}
+{% include "warehouse/includes/_goods_movement_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'warehouse/js/goods_movement.js' %}"></script>
+{% endblock %}

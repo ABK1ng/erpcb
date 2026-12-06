@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.core.exceptions import ValidationError
 
@@ -95,6 +97,19 @@ class MetalNomenclature(models.Model):
                 )
 
     @property
+    def size_display(self):
+        dimensions = {
+            'diameter_mm': self.diameter_mm, 'width_mm': self.width_mm,
+            'height_mm': self.height_mm, 'thickness_mm': self.thickness_mm,
+        }
+        sizes = []
+        for field in self.kind.geometry_fields or dimensions:
+            if (value := dimensions.get(field)) is not None:
+                number = format(value, 'f')
+                sizes.append(number.rstrip('0').rstrip('.').replace('.', ',') if '.' in number else number)
+        return 'x'.join(sizes)
+
+    @property
     def name_display(self):
         mark_name = self.mark.name
         kind = self.kind.name
@@ -173,8 +188,6 @@ class MetalPiece(models.Model):
                     'Кусок можно разместить только на полке (не на стеллаже или секции)'
                 )
 
-        if self.warehouse.has_locations and self.storage_location is None:
-            raise ValidationError('Для этого склада локация обязательна')
         if not self.warehouse.has_locations and self.storage_location is not None:
             raise ValidationError('Для этого склада локация не применяется')
 
@@ -234,6 +247,13 @@ class MetalMovement(models.Model):
         null=True, blank=True, related_name='metal_movements',
     )
     user_ref = models.CharField(max_length=150)
+    batch_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Идентификатор партии (одна отправка формы приёмки). '
+                  'Движения, созданные одной формой, имеют одинаковый batch_id.',
+    )
     comment = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_reverted = models.BooleanField(default=False)
@@ -302,8 +322,9 @@ class MetalInventoryLine(models.Model):
         InventorySession, on_delete=models.CASCADE, related_name='metal_lines',
     )
     piece = models.ForeignKey(
-        MetalPiece, on_delete=models.PROTECT, related_name='inventory_lines',
+        MetalPiece, on_delete=models.PROTECT, related_name='inventory_lines', null=True, blank=True,
     )
+    piece_description = models.CharField(max_length=250, blank=True, editable=False)
     expected_length_mm = models.IntegerField(null=True, blank=True)
     expected_width_mm = models.IntegerField(null=True, blank=True)
     expected_height_mm = models.IntegerField(null=True, blank=True)
@@ -318,4 +339,5 @@ class MetalInventoryLine(models.Model):
         ordering = ['session', 'piece']
 
     def __str__(self):
-        return f'{self.piece.nomenclature.name_display} ({self.session})'
+        name = self.piece_description or (self.piece.nomenclature.name_display if self.piece else 'Кусок металла')
+        return f'{name} ({self.session})'

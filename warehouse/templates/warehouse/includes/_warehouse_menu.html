@@ -1,24 +1,21 @@
 {% load nav %}
-<section>
-    <h2 class="wh-section-title">Меню склада</h2>
+<nav aria-labelledby="warehouseMenuTitle">
+    <h2 class="wh-section-title" id="warehouseMenuTitle">Меню склада</h2>
     <div class="wh-menu">
         <a class="wh-menu-item {% nav_active 'index' %}" data-color="green" href="{% url 'warehouse:index' %}">
             <i class="ti ti-home"></i><span>Главная склада</span>
         </a>
         <a class="wh-menu-item {% nav_active 'metal_stock' %}" data-color="green" href="{% url 'warehouse:metal_stock' %}">
-            <i class="ti ti-dimensions"></i></i><span>Остатки металла</span>
+            <i class="ti ti-dimensions"></i><span>Остатки металла</span>
         </a>
         <a class="wh-menu-item {% nav_active 'goods_stock' %}" data-color="green" href="{% url 'warehouse:goods_stock' %}">
             <i class="ti ti-package"></i><span>Остатки товара</span>
         </a>
-        <a class="wh-menu-item {% nav_active 'receipt' %}" data-color="green" href="{% url 'warehouse:receipt' %}">
-            <i class="ti ti-truck-loading"></i><span>Приёмка</span>
-        </a>
-        <a class="wh-menu-item {% nav_active 'movements' %}" data-color="green" href="{% url 'warehouse:movements' %}">
+        <a class="wh-menu-item {% nav_active 'movements' 'metal_movements' 'goods_movements' %}" data-color="green" href="{% url 'warehouse:movements' %}">
             <i class="ti ti-arrows-exchange"></i><span>Движения</span>
         </a>
-        <a class="wh-menu-item {% nav_active 'inventory_list' %}" data-color="green" href="{% url 'warehouse:inventory_list' %}">
+        <a class="wh-menu-item {% nav_active 'inventory_list' 'inventory_detail' %}" data-color="green" href="{% url 'warehouse:inventory_list' %}">
             <i class="ti ti-clipboard-check"></i><span>Инвентаризация</span>
         </a>
     </div>
-</section>
+</nav>
