@@ -9,10 +9,13 @@ from warehouse.models import (
     MetalInventoryLine, MetalKind, MetalMovement, MetalNomenclature, MetalPiece, StorageLocation, Warehouse,
 )
 
+from . import WarehouseAccountMixin
 
-class InventoryWorkflowTests(TestCase):
+
+class InventoryWorkflowTests(WarehouseAccountMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.warehouse = Warehouse.objects.create(name='Склад пилы', code='inventory-saw', kind='mixed', has_locations=True)
         cls.other = Warehouse.objects.create(name='Другой склад', code='inventory-other', kind='mixed')
         rack = StorageLocation.objects.create(warehouse=cls.warehouse, code='1', location_type='rack')
@@ -30,7 +33,7 @@ class InventoryWorkflowTests(TestCase):
     def start(self):
         url = reverse('warehouse:inventory_list')
         self.assertContains(self.client.get(url), 'Начать инвентаризацию')
-        response = self.client.post(url, {'warehouse': self.warehouse.pk, 'responsible': 'Кладовщик'})
+        response = self.client.post(url, {'warehouse': self.warehouse.pk, 'responsible': self.employee.pk})
         session = InventorySession.objects.get(warehouse=self.warehouse, status='open')
         self.url = reverse('warehouse:inventory_detail', args=[session.pk])
         self.assertRedirects(response, self.url)
@@ -46,7 +49,7 @@ class InventoryWorkflowTests(TestCase):
 
     def goods_receipt(self, warehouse):
         return self.client.post(reverse('warehouse:api:goods_receipt'), {
-            'nomenclature': self.goods.pk, 'warehouse': warehouse.pk, 'quantity': '2', 'user_ref': 'Кладовщик',
+            'nomenclature': self.goods.pk, 'warehouse': warehouse.pk, 'quantity': '2',
         }, content_type='application/json')
 
     def test_replaces_stock_and_links_only_discrepancies_to_inventory(self):
@@ -65,18 +68,18 @@ class InventoryWorkflowTests(TestCase):
         issued = GoodsPiece.objects.create(
             nomenclature=self.goods, warehouse=self.warehouse, quantity=1, issued_to='Мастер', issued_at=timezone.now(),
         )
-        previous = InventorySession.objects.create(warehouse=self.warehouse, responsible='Кладовщик', status='closed')
+        previous = InventorySession.objects.create(warehouse=self.warehouse, responsible=self.employee, status='closed')
         legacy = MetalInventoryLine.objects.create(session=previous, piece=old_full)
         session = self.start()
         self.assertEqual(self.goods_receipt(self.warehouse).status_code, 400)
         self.assertEqual(self.goods_receipt(self.other).status_code, 201)
         response = self.client.post(reverse('warehouse:api:write_off_create'), {
-            'piece_id': old_full.pk, 'user_ref': 'Кладовщик',
+            'piece_id': old_full.pk,
         }, content_type='application/json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('инвентаризацию', response.json()['detail'][0] if isinstance(response.json(), dict) else response.json()[0])
         response = self.client.post(reverse('warehouse:api:goods_write_off'), {
-            'piece_id': goods.pk, 'quantity': 1, 'user_ref': 'Кладовщик',
+            'piece_id': goods.pk, 'quantity': 1,
         }, content_type='application/json')
         self.assertEqual(response.status_code, 400)
 
@@ -121,7 +124,7 @@ class InventoryWorkflowTests(TestCase):
 
     def test_stale_review_and_unconfirmed_empty_stock_keep_warehouse_closed(self):
         session = self.start()
-        duplicate = self.client.post(reverse('warehouse:inventory_list'), {'warehouse': self.warehouse.pk, 'responsible': 'Другой сотрудник'})
+        duplicate = self.client.post(reverse('warehouse:inventory_list'), {'warehouse': self.warehouse.pk, 'responsible': self.employee.pk})
         self.assertEqual(duplicate.status_code, 200)
         self.assertEqual(InventorySession.objects.filter(warehouse=self.warehouse).count(), 1)
         self.assertContains(self.client.post(self.url, {'action': 'close', 'revision': 0}), 'Подтвердите, что выбранный склад пуст.')
@@ -132,9 +135,10 @@ class InventoryWorkflowTests(TestCase):
         session.refresh_from_db()
         self.assertEqual(session.status, 'open')
         self.assertFalse(MetalPiece.objects.exists())
-        self.assertRedirects(self.client.post(self.url, {'action': 'cancel'}), self.url)
+        self.assertEqual(self.client.post(self.url, {'action': 'cancel'}).status_code, 400)
         session.refresh_from_db()
-        self.assertEqual(session.status, 'cancelled')
+        self.assertEqual(session.status, 'open')
+        self.assertRedirects(self.client.post(self.url, {'action': 'close', 'revision': session.revision}), self.url)
         self.assertEqual(self.goods_receipt(self.warehouse).status_code, 201)
 
     def test_counts_goods_sold_by_length_in_millimeters(self):

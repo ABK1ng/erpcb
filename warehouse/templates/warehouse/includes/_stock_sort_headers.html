@@ -1,0 +1,15 @@
+{% for header in stock_headers %}
+<th scope="col" aria-sort="{{ header.order }}"{% if header.numeric %} class="num"{% endif %}>
+    {{ header.label }}
+    <span class="d-inline-flex">
+        <a href="{{ header.links.asc }}" data-stock-sort class="text-decoration-none {% if header.order == 'ascending' %}text-primary{% else %}text-body-secondary{% endif %}"
+           aria-label="{{ header.label }} по возрастанию" title="По возрастанию">
+            <i class="ti ti-chevron-up" aria-hidden="true"></i>
+        </a>
+        <a href="{{ header.links.desc }}" data-stock-sort class="text-decoration-none {% if header.order == 'descending' %}text-primary{% else %}text-body-secondary{% endif %}"
+           aria-label="{{ header.label }} по убыванию" title="По убыванию">
+            <i class="ti ti-chevron-down" aria-hidden="true"></i>
+        </a>
+    </span>
+</th>
+{% endfor %}

@@ -7,7 +7,9 @@ import json
 import uuid
 from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django import forms
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
@@ -15,8 +17,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import (
     Warehouse, StorageLocation, MetalKind, MaterialType, MaterialMark,
-    MetalMovement, MetalNomenclature, Order,
+    MetalMovement, MetalNomenclature, Order, WarehouseOperation as Operation,
 )
+from .permissions import warehouse_permissions
 from .services.receipt import receive_pieces_batch
 
 
@@ -52,6 +55,7 @@ def _locations_tree(warehouse_id):
 
 @require_GET
 def api_material_types(request):
+    warehouse_permissions(request).require_any(Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL)
     qs = MaterialType.objects.order_by('name')
     return JsonResponse({'items': [{'id': t.id, 'name': t.name} for t in qs]})
 
@@ -62,6 +66,7 @@ def api_marks(request):
 
     Опциональные фильтры: type (ID типа), kind (название вида).
     """
+    warehouse_permissions(request).require_any(Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL)
     nom_qs = MetalNomenclature.objects.all()
     type_id = request.GET.get('type')
     if type_id:
@@ -86,6 +91,7 @@ def api_marks(request):
 @require_GET
 def api_nomenclatures(request):
     """Номенклатуры металла с фильтрами по виду, марке и типу материала."""
+    warehouse_permissions(request).require_any(Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL)
     kind_name = request.GET.get('kind', '')
     mark_id = request.GET.get('mark')
 
@@ -119,8 +125,10 @@ def api_nomenclatures(request):
 
 @require_GET
 def api_warehouses(request):
+    access = warehouse_permissions(request)
+    access.require(Operation.RECEIVE_METAL)
     qs = (
-        Warehouse.objects
+        access.warehouses(Operation.RECEIVE_METAL)
         .filter(is_active=True)
         .exclude(kind=Warehouse.Kind.GOODS)  # металлические + смешанные
         .order_by('name')
@@ -141,14 +149,27 @@ def api_warehouses(request):
 @require_GET
 def api_locations(request):
     """Дерево локаций склада: ?warehouse=<id>."""
-    warehouse_id = request.GET.get('warehouse')
+    access = warehouse_permissions(request)
+    operations = (Operation.RECEIVE_METAL, Operation.RECEIVE_GOODS)
+    access.require_any(*operations)
+    try:
+        warehouse_id = forms.IntegerField(min_value=1, max_value=2**63 - 1, required=False).clean(
+            request.GET.get('warehouse')
+        )
+    except ValidationError:
+        return JsonResponse({'error': 'Некорректный склад.'}, status=400)
     if not warehouse_id:
         return JsonResponse({'tree': []})
+    if not any(access.allows(operation, warehouse_id) for operation in operations):
+        raise PermissionDenied
     return JsonResponse({'tree': _locations_tree(warehouse_id)})
 
 
 @require_GET
 def api_orders(request):
+    warehouse_permissions(request).require_any(
+        Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL, Operation.RECEIVE_GOODS, Operation.WRITE_OFF_GOODS,
+    )
     qs = Order.objects.order_by('-is_system', 'name')
     return JsonResponse({'items': [{'id': o.id, 'name': o.name} for o in qs]})
 
@@ -156,6 +177,7 @@ def api_orders(request):
 @require_GET
 def api_kinds(request):
     """Виды металла с геометрией (для поля «параметры куска»)."""
+    warehouse_permissions(request).require(Operation.RECEIVE_METAL)
     qs = MetalKind.objects.order_by('name')
     return JsonResponse({
         'items': [
@@ -185,6 +207,7 @@ def _parse_decimal(value, field, required=False):
         raise ValidationError(f'Поле «{field}» должно быть числом')
 
 
+@login_required
 @csrf_protect
 @require_POST
 def receipt_create(request):
@@ -202,12 +225,14 @@ def receipt_create(request):
 
     Все куски создаются в одной транзакции сервисом receive_pieces_batch.
     """
+    access = warehouse_permissions(request)
+    access.require(Operation.RECEIVE_METAL)
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({'ok': False, 'error': 'Некорректный JSON'}, status=400)
-
-    user = request.user.username if request.user.is_authenticated else (body.get('user') or 'system')
+    if not isinstance(body, dict):
+        return JsonResponse({'ok': False, 'error': 'Некорректный JSON'}, status=400)
 
     try:
         nomenclature = MetalNomenclature.objects.select_related('kind', 'mark').get(pk=body.get('nomenclature_id'))
@@ -218,6 +243,7 @@ def receipt_create(request):
         warehouse = Warehouse.objects.get(pk=body.get('warehouse_id'), is_active=True)
     except (Warehouse.DoesNotExist, TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'Склад не выбран или недоступен'}, status=400)
+    access.require(Operation.RECEIVE_METAL, warehouse.pk)
 
     storage_location = None
     loc_id = body.get('location_id')
@@ -283,7 +309,7 @@ def receipt_create(request):
             pieces = receive_pieces_batch(
                 nomenclature=nomenclature,
                 warehouse=warehouse,
-                user=user,
+                user=request.user,
                 items=[dict(dims) for _ in range(quantity)],
                 storage_location=storage_location,
                 comment=comment,

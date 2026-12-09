@@ -7,6 +7,8 @@ from .core import (
     MaterialMark,
     Order,
     InventorySession,
+    WarehouseAccess,
+    WarehouseOperation,
 )
 from .metal import (
     MetalNomenclature,
@@ -29,4 +31,5 @@ __all__ = [
     'MetalNomenclature', 'MetalPiece', 'MetalMovement', 'MetalInventoryLine',
     'GoodsSpec', 'GoodsNomenclature', 'GoodsPiece', 'GoodsMovement',
     'GoodsInventoryLine', 'InventoryGoodsCount', 'InventoryMetalCount',
+    'WarehouseAccess', 'WarehouseOperation',
 ]

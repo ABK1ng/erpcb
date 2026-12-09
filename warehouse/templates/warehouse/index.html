@@ -37,9 +37,11 @@
 {% endblock %}
 
 {% block warehouse_modals %}
-{% include "warehouse/includes/_receipt_modal.html" %}
-{% include "warehouse/includes/_modal_write_off_metal.html" %}
-{% include "warehouse/includes/_goods_movement_modal.html" %}
+{% if warehouse_access.capabilities.receive_metal %}{% include "warehouse/includes/_receipt_modal.html" %}{% endif %}
+{% if warehouse_access.capabilities.write_off_metal %}{% include "warehouse/includes/_modal_write_off_metal.html" %}{% endif %}
+{% if warehouse_access.capabilities.receive_goods or warehouse_access.capabilities.write_off_goods %}
+    {% include "warehouse/includes/_goods_movement_modal.html" %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

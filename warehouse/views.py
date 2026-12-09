@@ -1,19 +1,25 @@
+import re
 from collections import OrderedDict
 from decimal import Decimal
 
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, F, Max, Q, Sum, Value, When
+from django.db.models import Case, Count, Exists, F, Max, OuterRef, Q, Sum, Value, When
 from django.views.generic import TemplateView
 from django.shortcuts import render
+from django.urls import reverse
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
 from .models import (
     GoodsKind, GoodsMovement, GoodsNomenclature, GoodsPiece, MaterialMark, MaterialType,
-    MetalKind, MetalMovement, MetalNomenclature, MetalPiece, Order, Warehouse,
+    MetalKind, MetalMovement, MetalNomenclature, MetalPiece, Order, Warehouse, WarehouseOperation as Operation,
 )
+from .permissions import warehouse_permissions
 
 class StubView(TemplateView):
     """Заглушка для разделов, которые ещё не сделаны."""
@@ -25,7 +31,7 @@ class StubView(TemplateView):
         ctx['page_title'] = self.page_title
         return ctx
 
-class WarehouseIndexView(TemplateView):
+class WarehouseIndexView(LoginRequiredMixin, TemplateView):
     """Главная склада: быстрые действия + последние приёмки/списания."""
     template_name = 'warehouse/index.html'
     page_title = 'Главная склада'
@@ -44,29 +50,35 @@ class WarehouseIndexView(TemplateView):
     MOVEMENTS_LIMIT = 10
 
     def get_context_data(self, **kwargs):
+        access = warehouse_permissions(self.request)
+        access.require_any(*Operation)
         ctx = super().get_context_data(**kwargs)
         ctx['page_title'] = self.page_title
         ctx['metal_movement_groups'] = get_grouped_metal_movements(
-            self.METAL_TYPES, self.MOVEMENTS_LIMIT
+            self.METAL_TYPES, self.MOVEMENTS_LIMIT, access.warehouses(Operation.JOURNAL_METAL),
         )
-        ctx['goods_movements'] = get_goods_movements()
+        ctx['goods_movements'] = get_goods_movements(access.warehouses(Operation.JOURNAL_GOODS))
         return ctx
 
 
-def get_goods_movements():
+def get_goods_movements(warehouses):
     return (
         GoodsMovement.objects
-        .filter(type__in=WarehouseIndexView.GOODS_TYPES, is_reverted=False)
-        .select_related('nomenclature__kind', 'nomenclature__spec__kind', 'nomenclature__spec__mark', 'warehouse', 'order')
+        .filter(type__in=WarehouseIndexView.GOODS_TYPES, is_reverted=False, warehouse__in=warehouses)
+        .select_related('nomenclature__kind', 'nomenclature__spec__kind', 'nomenclature__spec__mark', 'warehouse', 'order', 'user_ref')
         .order_by('-created_at', '-pk')[:WarehouseIndexView.MOVEMENTS_LIMIT]
     )
 
 
+@login_required
 def goods_movements_card_partial(request):
+    access = warehouse_permissions(request)
+    access.require(Operation.JOURNAL_GOODS)
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     html = render_to_string(
-        'warehouse/includes/_goods_movements_card.html', {'goods_movements': get_goods_movements()}, request=request,
+        'warehouse/includes/_goods_movements_card.html',
+        {'goods_movements': get_goods_movements(access.warehouses(Operation.JOURNAL_GOODS))}, request=request,
     )
     return JsonResponse({'html': html})
 
@@ -74,14 +86,14 @@ def goods_movements_card_partial(request):
 def _group_metal_movements(queryset):
     """Сворачивает движения одной приёмки в одну строку с итоговым количеством.
 
-    Ключ группировки — (тип, номенклатура, склад, заказ, партия или ID движения). Движения,
+    Ключ группировки включает тип, номенклатуру, склад, заказ, автора и партию или ID движения. Движения,
     созданные одной отправкой формы приёмки, имеют одинаковый batch_id и
     попадают в одну строку. Повторное открытие формы с такими же данными
     создаёт новую партию — новую строку.
     """
     groups = OrderedDict()
     for m in queryset:
-        key = (m.type, m.nomenclature_id, m.warehouse_id, m.order_id, m.batch_id or m.pk)
+        key = (m.type, m.nomenclature_id, m.warehouse_id, m.order_id, m.user_ref_id, m.batch_id or m.pk)
         g = groups.get(key)
         if g is None:
             g = {
@@ -106,28 +118,32 @@ def _group_metal_movements(queryset):
     return list(groups.values())
 
 
-def get_grouped_metal_movements(types, limit):
+def get_grouped_metal_movements(types, limit, warehouses):
     qs = (
         MetalMovement.objects
-        .filter(type__in=types, is_reverted=False)
+        .filter(type__in=types, is_reverted=False, warehouse__in=warehouses)
         .select_related(
             'nomenclature__kind',
             'nomenclature__mark',
             'warehouse',
             'order',
+            'user_ref',
         )
         .order_by('-created_at')
     )
     return _group_metal_movements(qs)[:limit]
 
 
+@login_required
 def metal_movements_card_partial(request):
     """Возвращает HTML карточки движений металла для динамического обновления."""
+    access = warehouse_permissions(request)
+    access.require(Operation.JOURNAL_METAL)
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
 
     metal_movements = get_grouped_metal_movements(
-        WarehouseIndexView.METAL_TYPES, WarehouseIndexView.MOVEMENTS_LIMIT
+        WarehouseIndexView.METAL_TYPES, WarehouseIndexView.MOVEMENTS_LIMIT, access.warehouses(Operation.JOURNAL_METAL),
     )
 
     html = render_to_string(
@@ -150,6 +166,7 @@ class StockFilters(forms.Form):
 
 
 MOVEMENT_CATEGORIES = [('metal', 'Металл'), ('goods', 'Товар')]
+JOURNAL_OPERATIONS = {'metal': Operation.JOURNAL_METAL, 'goods': Operation.JOURNAL_GOODS}
 MOVEMENT_IN_TYPES = {'receipt', 'return', 'inventory_surplus'}
 MOVEMENT_FIELDS = ('category', 'movement_id', 'journal_date', 'total_length_mm', 'total_amount', 'piece_count', 'type')
 MOVEMENT_PAGES = {
@@ -176,7 +193,9 @@ class MovementFilters(StockFilters):
     order = forms.ModelChoiceField(
         label='Заказ / Проект', queryset=Order.objects.all(), empty_label='Все заказы', required=False,
     )
-    employee = forms.ChoiceField(label='Сотрудник', required=False)
+    employee = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(), label='Сотрудник', required=False, empty_label='Все сотрудники',
+    )
     status = forms.ChoiceField(label='Статус', choices=[('', 'Все статусы'), ('active', 'Действующие'), ('reverted', 'Отменённые')], required=False)
     source = forms.ChoiceField(
         label='Источник', choices=[('', 'Все источники'), ('regular', 'Складская операция'), ('inventory', 'Инвентаризация')], required=False,
@@ -190,15 +209,30 @@ class MovementFilters(StockFilters):
         widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, access, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['order'].label_from_instance = lambda order: f'{order.number} · {order.name}'
-        movement_models = {'metal': [MetalMovement], 'goods': [GoodsMovement]}
-        employees = {
-            name for model in movement_models.get(self.category_scope, [MetalMovement, GoodsMovement])
-            for name in model.objects.order_by().exclude(user_ref='').values_list('user_ref', flat=True).distinct()
+        models = {'metal': MetalMovement, 'goods': GoodsMovement}
+        visible = {
+            category: operation for category, operation in JOURNAL_OPERATIONS.items()
+            if access.allows(operation) and (not self.category_scope or self.category_scope == category)
         }
-        self.fields['employee'].choices = [('', 'Все сотрудники'), *((name, name) for name in sorted(employees, key=str.casefold))]
+        self.fields['warehouse'].queryset = access.warehouses(*visible.values())
+        if not self.category_scope:
+            self.fields['category'].choices = [
+                ('', 'Все категории'), *((key, label) for key, label in MOVEMENT_CATEGORIES if key in visible),
+            ]
+        authors = Q()
+        employee = self.fields['employee']
+        for category, operation in visible.items():
+            authors |= Q(Exists(models[category].objects.filter(
+                user_ref_id=OuterRef('pk'), warehouse__in=access.warehouses(operation),
+            )))
+        if visible:
+            employee.queryset = get_user_model().objects.filter(authors)
+        employee.label_from_instance = lambda user: (
+            f'{user} ({user.username})' if user.get_full_name() else user.username
+        )
 
     def clean(self):
         data = super().clean()
@@ -242,9 +276,11 @@ class GoodsMovementFilters(MovementFilters):
     amount_to = forms.DecimalField(label='Количество до', min_value=0, max_digits=13, decimal_places=3, required=False)
     issued_to = forms.ChoiceField(label='Получатель', required=False)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        recipients = GoodsMovement.objects.order_by('issued_to').exclude(issued_to='').values_list('issued_to', flat=True).distinct()
+    def __init__(self, *args, access, **kwargs):
+        super().__init__(*args, access=access, **kwargs)
+        recipients = GoodsMovement.objects.filter(
+            warehouse__in=access.warehouses(Operation.JOURNAL_GOODS),
+        ).order_by('issued_to').exclude(issued_to='').values_list('issued_to', flat=True).distinct()
         self.fields['issued_to'].choices = [('', 'Все получатели'), *((name, name) for name in recipients)]
 
     def clean(self):
@@ -289,16 +325,17 @@ def filter_movements(queryset, filters, nomenclatures, extra_lookups, search_tex
     return queryset
 
 
-def metal_movement_summaries(filters):
+def metal_movement_summaries(filters, warehouses):
     nomenclatures = MetalNomenclature.objects.select_related('kind', 'mark')
-    metal = filter_movements(MetalMovement.objects.order_by(), filters, nomenclatures, (
+    scoped = MetalMovement.objects.filter(warehouse__in=warehouses).order_by()
+    metal = filter_movements(scoped, filters, nomenclatures, (
         ('kind', 'nomenclature__kind'), ('material_type', 'nomenclature__type'), ('mark', 'nomenclature__mark'),
     ), search_text=lambda item: f'{item.name_display} {item.size_display}')
 
     # Old metal receipts without a batch ID stay separate. A reversal can affect only part of a batch.
     metal = (
         metal.annotate(single_id=Case(When(batch_id__isnull=True, then=F('pk'))))
-        .values('batch_id', 'single_id', 'type', 'nomenclature_id', 'warehouse_id', 'order_id', 'is_reverted')
+        .values('batch_id', 'single_id', 'type', 'nomenclature_id', 'warehouse_id', 'order_id', 'user_ref_id', 'is_reverted')
         .annotate(
             category=Value('metal'), movement_id=Max('pk'), journal_date=Max('created_at'),
             total_length_mm=Sum('length_mm'), total_amount=Sum('weight_kg'), piece_count=Count('pk'),
@@ -316,9 +353,10 @@ def metal_movement_summaries(filters):
     return metal.values(*MOVEMENT_FIELDS)
 
 
-def goods_movement_summaries(filters):
+def goods_movement_summaries(filters, warehouses):
     nomenclatures = GoodsNomenclature.objects.select_related('kind', 'spec__kind', 'spec__mark')
-    goods = filter_movements(GoodsMovement.objects.order_by(), filters, nomenclatures, (
+    scoped = GoodsMovement.objects.filter(warehouse__in=warehouses).order_by()
+    goods = filter_movements(scoped, filters, nomenclatures, (
         ('kind', 'nomenclature__kind'), ('unit', 'nomenclature__kind__unit'), ('issued_to', 'issued_to'),
     ))
     amount_field = 'length_mm' if filters.get('unit') == GoodsKind.Unit.M else 'quantity'
@@ -331,22 +369,24 @@ def goods_movement_summaries(filters):
     ).values(*MOVEMENT_FIELDS)
 
 
-def get_movement_page(filters, page_number):
+def get_movement_page(filters, page_number, access):
     category = filters['category']
     if category == 'metal':
-        queryset = metal_movement_summaries(filters)
+        queryset = metal_movement_summaries(filters, access.warehouses(Operation.JOURNAL_METAL))
     elif category == 'goods':
-        queryset = goods_movement_summaries(filters)
+        queryset = goods_movement_summaries(filters, access.warehouses(Operation.JOURNAL_GOODS))
     else:
-        queryset = metal_movement_summaries(filters).union(goods_movement_summaries(filters), all=True)
+        metal = metal_movement_summaries(filters, access.warehouses(Operation.JOURNAL_METAL))
+        goods = goods_movement_summaries(filters, access.warehouses(Operation.JOURNAL_GOODS))
+        queryset = metal.union(goods, all=True)
     page = Paginator(queryset.order_by('-journal_date', 'category', '-movement_id'), 50).get_page(page_number)
 
     summaries = list(page)
     metal_records = MetalMovement.objects.select_related(
-        'nomenclature__kind', 'nomenclature__type', 'nomenclature__mark', 'warehouse', 'order',
+        'nomenclature__kind', 'nomenclature__type', 'nomenclature__mark', 'warehouse', 'order', 'user_ref',
     ).in_bulk([row['movement_id'] for row in summaries if row['category'] == 'metal'])
     goods_records = GoodsMovement.objects.select_related(
-        'nomenclature__kind', 'nomenclature__spec__kind', 'nomenclature__spec__mark', 'warehouse', 'order',
+        'nomenclature__kind', 'nomenclature__spec__kind', 'nomenclature__spec__mark', 'warehouse', 'order', 'user_ref',
     ).in_bulk([row['movement_id'] for row in summaries if row['category'] == 'goods'])
 
     for row in summaries:
@@ -374,16 +414,25 @@ def get_movement_page(filters, page_number):
 
 
 @require_GET
+@login_required
 def movements(request, partial=False, category=''):
+    access = warehouse_permissions(request)
+    requested = category or request.GET.get('category')
+    operations = (JOURNAL_OPERATIONS[requested],) if requested in JOURNAL_OPERATIONS else tuple(JOURNAL_OPERATIONS.values())
+    access.require_any(*operations)
+    access.require_selected_warehouse(request.GET.get('warehouse'), *operations)
     form_class = {'metal': MetalMovementFilters, 'goods': GoodsMovementFilters}.get(category, MovementFilters)
-    filters = form_class(request.GET)
+    filters = form_class(request.GET, access=access)
     page = None
     if filters.is_valid():
         cleaned = filters.cleaned_data
-        page = get_movement_page({**cleaned, 'category': category or cleaned.get('category')}, request.GET.get('page'))
+        page = get_movement_page({**cleaned, 'category': category or cleaned.get('category')}, request.GET.get('page'), access)
 
     title, _, route, table_route = MOVEMENT_PAGES[category]
-    tabs = [(label, f'warehouse:{tab_route}', scope == category) for scope, (_, label, tab_route, _) in MOVEMENT_PAGES.items()]
+    tabs = [
+        (label, f'warehouse:{tab_route}', scope == category) for scope, (_, label, tab_route, _) in MOVEMENT_PAGES.items()
+        if not scope or access.allows(JOURNAL_OPERATIONS[scope])
+    ]
     template = 'warehouse/includes/_movement_results.html' if partial else 'warehouse/movements.html'
     return render(request, template, {
         'page_title': title,
@@ -424,8 +473,15 @@ class GoodsStockFilters(StockFilters):
 FULL_METAL_LENGTH_MM = 6000
 
 
-def get_metal_stock(filters):
-    pieces = MetalPiece.objects.filter(Q(length_mm__gt=0) | Q(length_mm__isnull=True, width_mm__gt=0, height_mm__gt=0))
+def normalize_metal_search(value):
+    value = value.casefold().replace('×', 'x').replace('х', 'x')
+    return re.sub(r'(?<=\d)\s*x\s*(?=\d)', 'x', value)
+
+
+def get_metal_stock(filters, warehouses):
+    pieces = MetalPiece.objects.filter(
+        Q(length_mm__gt=0) | Q(length_mm__isnull=True, width_mm__gt=0, height_mm__gt=0), warehouse__in=warehouses,
+    )
     for field, lookup in (
         ('kind', 'nomenclature__kind'), ('material_type', 'nomenclature__type'),
         ('mark', 'nomenclature__mark'), ('warehouse', 'warehouse'),
@@ -433,34 +489,44 @@ def get_metal_stock(filters):
         if selected := filters[field]:
             pieces = pieces.filter(**{lookup: selected})
 
-    totals = {}
+    terms = normalize_metal_search(filters['query']).split()
+    nomenclatures = MetalNomenclature.objects.filter(
+        pk__in=pieces.order_by().values('nomenclature_id'),
+    ).select_related('kind', 'type', 'mark').order_by('kind__name', 'type__name', 'mark__name', 'pk')
+    # Единица приёмки не меняет геометрию и марку физического остатка.
+    groups = {}
+    references = {}
+    for nomenclature in nomenclatures:
+        name = nomenclature.name_display
+        if not all(term in normalize_metal_search(name) for term in terms):
+            continue
+        key = (
+            nomenclature.kind_id, nomenclature.type_id, nomenclature.mark_id,
+            nomenclature.width_mm, nomenclature.height_mm, nomenclature.thickness_mm, nomenclature.diameter_mm,
+        )
+        _, by_length = groups.setdefault(key, (nomenclature, {}))
+        references[nomenclature.pk] = by_length
+
     per_warehouse = (
-        pieces.values('nomenclature_id', 'length_mm', 'warehouse_id', 'warehouse__name')
+        pieces.filter(nomenclature_id__in=references)
+        .values('nomenclature_id', 'length_mm', 'warehouse_id', 'warehouse__name')
         .annotate(count=Count('pk'))
         .order_by('warehouse__name', 'warehouse_id')
     )
     for stock in per_warehouse:
-        by_length = totals.setdefault(stock['nomenclature_id'], {})
-        row = by_length.setdefault(stock['length_mm'], {'count': 0, 'warehouses': []})
+        by_length = references[stock['nomenclature_id']]
+        row = by_length.setdefault(stock['length_mm'], {'count': 0, 'warehouses': {}})
         row['count'] += stock['count']
-        row['warehouses'].append(stock['warehouse__name'])
+        row['warehouses'][stock['warehouse_id']] = stock['warehouse__name']
 
-    terms = filters['query'].casefold().split()
-    nomenclatures = (
-        MetalNomenclature.objects.filter(pk__in=pieces.order_by().values('nomenclature_id'))
-        .select_related('kind', 'type', 'mark').order_by('kind__name', 'type__name', 'mark__name', 'pk')
-    )
     rows = []
-    for nomenclature in nomenclatures:
-        name = nomenclature.name_display
-        if nomenclature.pk not in totals or not all(term in name.casefold() for term in terms):
-            continue
-        by_length = totals[nomenclature.pk]
+    for nomenclature, by_length in groups.values():
         lengths = sorted(by_length, key=lambda length: (length != FULL_METAL_LENGTH_MM, -(length or 0)))
         for length in lengths:
             row = by_length[length]
             rows.append({
-                **row, 'nomenclature': nomenclature, 'name': name, 'length_mm': length,
+                'count': row['count'], 'warehouses': list(row['warehouses'].values()),
+                'nomenclature': nomenclature, 'name': nomenclature.name_display, 'length_mm': length,
                 'is_full_length': length == FULL_METAL_LENGTH_MM,
                 'is_offcut': length is not None and length < FULL_METAL_LENGTH_MM,
                 'total_length_mm': length * row['count'] if length is not None else None,
@@ -468,8 +534,8 @@ def get_metal_stock(filters):
     return rows
 
 
-def get_goods_stock(filters):
-    pieces = GoodsPiece.objects.filter(issued_to__isnull=True, issued_at__isnull=True).filter(
+def get_goods_stock(filters, warehouses):
+    pieces = GoodsPiece.objects.filter(issued_to__isnull=True, issued_at__isnull=True, warehouse__in=warehouses).filter(
         Q(length_mm__gt=0, nomenclature__kind__unit=GoodsKind.Unit.M)
         | Q(quantity__gt=0, nomenclature__kind__unit__in=(GoodsKind.Unit.PCS, GoodsKind.Unit.KG)),
     )
@@ -501,14 +567,89 @@ def get_goods_stock(filters):
     return rows
 
 
-def render_stock(request, filters_class, get_rows, category, page_title, partial):
+STOCK_COLUMNS = {
+    'metal': (
+        ('kind', 'Вид металла'),
+        ('type', 'Тип материала'),
+        ('mark', 'Марка'),
+        ('size', 'Номенклатура'),
+        ('length', 'Длина куска, мм'),
+        ('total', 'Общая длина, мм'),
+        ('count', 'Количество, шт.'),
+        ('warehouse', 'Склад'),
+    ),
+    'goods': (
+        ('kind', 'Вид товара'),
+        ('name', 'Номенклатура'),
+        ('unit', 'Единица учёта'),
+        ('quantity', 'Количество'),
+        ('warehouse', 'Склад'),
+    ),
+}
+
+
+def stock_sort_value(row, key):
+    item = row['nomenclature']
+    if key == 'size':
+        return tuple(Decimal(value.replace(',', '.')) for value in item.size_display.split('x') if value)
+    if key == 'length':
+        return row['length_mm']
+    if key == 'total':
+        return row['total_length_mm']
+    if key in ('count', 'quantity'):
+        return row[key]
+    if key == 'warehouse':
+        return tuple(name.casefold() for name in row['warehouses'])
+    if key == 'name':
+        return row['name'].casefold()
+    if key == 'unit':
+        return item.kind.get_unit_display().casefold()
+    return getattr(item, key).name.casefold()
+
+
+def render_stock(request, filters_class, get_rows, category, page_title, partial, operation):
+    access = warehouse_permissions(request)
+    access.require(operation)
+    access.require_selected_warehouse(request.GET.get('warehouse'), operation)
+    warehouses = access.warehouses(operation)
     filters = filters_class(request.GET)
+    warehouse_field = filters.fields['warehouse']
+    warehouse_field.queryset = warehouse_field.queryset.filter(pk__in=warehouses)
     table_template = f'warehouse/includes/_{category}_stock_table.html'
+    rows = get_rows(filters.cleaned_data, warehouses) if filters.is_valid() else []
+    columns = STOCK_COLUMNS[category]
+    sort = request.GET.get('sort')
+    direction = 'asc' if request.GET.get('direction') == 'asc' else 'desc'
+    if sort in dict(columns):
+        keyed = [(stock_sort_value(row, sort), row) for row in rows]
+        present = sorted((pair for pair in keyed if pair[0] is not None), key=lambda pair: pair[0], reverse=direction == 'desc')
+        rows = [row for _, row in present] + [row for value, row in keyed if value is None]
+    else:
+        sort = ''
+
+    stock_route = f'warehouse:{category}_stock'
+    stock_url = reverse(stock_route)
+    headers = []
+    for key, label in columns:
+        params = request.GET.copy()
+        params['sort'] = key
+        links = {}
+        for order in ('asc', 'desc'):
+            params['direction'] = order
+            links[order] = f'{stock_url}?{params.urlencode()}'
+        headers.append({
+            'label': label, 'links': links,
+            'numeric': key in ('length', 'total', 'count', 'quantity'),
+            'order': {'asc': 'ascending', 'desc': 'descending'}[direction] if sort == key else 'none',
+        })
     context = {
         'page_title': page_title,
         'filters': filters,
-        'rows': get_rows(filters.cleaned_data) if filters.is_valid() else [],
-        'stock_route': f'warehouse:{category}_stock',
+        'rows': rows,
+        'stock_headers': headers,
+        'stock_sort': sort,
+        'stock_direction': direction if sort else '',
+        'stock_route': stock_route,
         'stock_table_route': f'warehouse:{category}_stock_table',
         'stock_refresh_event': f'warehouse:{category}-movements-changed',
         'stock_table_template': table_template,
@@ -518,10 +659,12 @@ def render_stock(request, filters_class, get_rows, category, page_title, partial
 
 
 @require_GET
+@login_required
 def metal_stock(request, partial=False):
-    return render_stock(request, MetalStockFilters, get_metal_stock, 'metal', 'Остатки металла', partial)
+    return render_stock(request, MetalStockFilters, get_metal_stock, 'metal', 'Остатки металла', partial, Operation.VIEW_METAL)
 
 
 @require_GET
+@login_required
 def goods_stock(request, partial=False):
-    return render_stock(request, GoodsStockFilters, get_goods_stock, 'goods', 'Остатки товара', partial)
+    return render_stock(request, GoodsStockFilters, get_goods_stock, 'goods', 'Остатки товара', partial, Operation.VIEW_GOODS)

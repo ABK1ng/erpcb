@@ -125,9 +125,8 @@
 
               <div class="row g-3">
                 <div class="col-md-6">
-                  <label class="form-label" for="writeoffUser">Кто списал <span class="text-danger">*</span></label>
-                  <input id="writeoffUser" name="user_ref" class="form-control" autocomplete="name" maxlength="150"
-                         placeholder="ФИО ответственного" required>
+                  <label class="form-label" for="writeoffUser">Кто списал</label>
+                  <input id="writeoffUser" name="operator" class="form-control" value="{{ request.user }}" readonly>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label" for="writeoffOrder">Заказ / Проект</label>

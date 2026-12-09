@@ -5,6 +5,10 @@
     <svg class="wh-glove-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
         <path d="M9 21v-3l-4.5-5a1.4 1.4 0 0 1 2-2L9 13V5.5a1.5 1.5 0 0 1 3 0V10 3.5a1.5 1.5 0 0 1 3 0V10 5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v4.5a7 7 0 0 1-2 5.5v3H9zm0-3h10"/>
     </svg>
+    {% elif icon == 'ti-metal-circle-filled' %}
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" focusable="false"><circle cx="8" cy="8" r="6"/></svg>
+    {% elif icon == 'ti-metal-square-filled' %}
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" focusable="false"><rect x="2" y="2" width="12" height="12"/></svg>
     {% else %}
     <i class="ti {{ icon }}"></i>
     {% endif %}

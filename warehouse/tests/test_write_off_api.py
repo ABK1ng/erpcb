@@ -10,11 +10,14 @@ from warehouse.models import (
 )
 from warehouse.services.receipt import receive_piece
 
+from . import WarehouseAccountMixin
 
-class WriteOffApiTest(APITestCase):
+
+class WriteOffApiTest(WarehouseAccountMixin, APITestCase):
 
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.warehouse, _ = Warehouse.objects.get_or_create(
             code='saw',
             defaults={'name': 'Пила', 'kind': 'metal', 'has_locations': False},
@@ -52,13 +55,13 @@ class WriteOffApiTest(APITestCase):
     def _make_pipe(self, length_mm=6000):
         return receive_piece(
             nomenclature=self.nom_pipe, warehouse=self.warehouse,
-            dims={'length_mm': length_mm}, user='ivanov',
+            dims={'length_mm': length_mm}, user=self.employee,
         )
 
     def _make_sheet(self, w=1500, h=3000):
         return receive_piece(
             nomenclature=self.nom_sheet, warehouse=self.warehouse,
-            dims={'width_mm': w, 'height_mm': h}, user='ivanov',
+            dims={'width_mm': w, 'height_mm': h}, user=self.employee,
         )
 
     # ---------------------------------------------------------------- погонаж
@@ -68,7 +71,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_length_mm': 2000,
-            'user_ref': 'Иванов И.И.',
             'order_id': self.order.pk,
             'comment': 'на заказ',
         }, format='json')
@@ -89,7 +91,6 @@ class WriteOffApiTest(APITestCase):
         url = reverse('warehouse:api:write_off_create')
         resp = self.client.post(url, {
             'piece_id': piece.pk,
-            'user_ref': 'Петров П.П.',
         }, format='json')
         self.assertEqual(resp.status_code, 201, resp.content)
         data = resp.json()
@@ -107,7 +108,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_width_mm': 500,
-            'user_ref': 'Сидоров С.С.',
         }, format='json')
         self.assertEqual(resp.status_code, 201, resp.content)
         data = resp.json()
@@ -123,7 +123,6 @@ class WriteOffApiTest(APITestCase):
         url = reverse('warehouse:api:write_off_create')
         resp = self.client.post(url, {
             'piece_id': piece.pk,
-            'user_ref': 'Сидоров С.С.',
         }, format='json')
         self.assertEqual(resp.status_code, 201, resp.content)
         data = resp.json()
@@ -137,7 +136,6 @@ class WriteOffApiTest(APITestCase):
             'piece_id': piece.pk,
             'cut_width_mm': 500,
             'cut_height_mm': 600,
-            'user_ref': 'Сидоров С.С.',
             'order_id': self.order.pk,
             'comment': 'Отрез из угла',
         }, format='json')
@@ -154,7 +152,7 @@ class WriteOffApiTest(APITestCase):
         piece = self._make_sheet(w=1500, h=3000)
         response = self.client.post(reverse('warehouse:api:write_off_create'), {
             'piece_id': piece.pk, 'remaining_width_mm': 1000, 'remaining_height_mm': 2400,
-            'user_ref': 'Сидоров С.С.', 'order_id': self.order.pk,
+            'order_id': self.order.pk,
         }, format='json')
 
         self.assertEqual(response.status_code, 201, response.content)
@@ -168,7 +166,6 @@ class WriteOffApiTest(APITestCase):
         piece = self._make_sheet(w=1500, h=3000)
         response = self.client.post(reverse('warehouse:api:write_off_create'), {
             'piece_id': piece.pk, 'remaining_width_mm': 400, 'remaining_height_mm': 3000,
-            'user_ref': 'Сидоров С.С.',
         }, format='json')
 
         self.assertEqual(response.status_code, 201, response.content)
@@ -188,7 +185,7 @@ class WriteOffApiTest(APITestCase):
         ):
             with self.subTest(dimensions=dimensions):
                 response = self.client.post(reverse('warehouse:api:write_off_create'), {
-                    'piece_id': piece.pk, 'user_ref': 'Сидоров С.С.', **dimensions,
+                    'piece_id': piece.pk, **dimensions,
                 }, format='json')
                 self.assertEqual(response.status_code, 400, response.content)
         self.assertFalse(MetalMovement.objects.filter(type=MetalMovement.Type.WRITE_OFF).exists())
@@ -198,7 +195,7 @@ class WriteOffApiTest(APITestCase):
         self.kind_pipe.save(update_fields=['min_keep_length_mm'])
         piece = self._make_pipe()
         response = self.client.post(reverse('warehouse:api:write_off_create'), {
-            'piece_id': piece.pk, 'user_ref': 'Сидоров С.С.',
+            'piece_id': piece.pk,
         }, format='json')
 
         self.assertEqual(response.status_code, 201, response.content)
@@ -208,7 +205,7 @@ class WriteOffApiTest(APITestCase):
     def test_zero_cut_does_not_write_off_piece(self):
         piece = self._make_pipe()
         response = self.client.post(reverse('warehouse:api:write_off_create'), {
-            'piece_id': piece.pk, 'cut_length_mm': 0, 'user_ref': 'Сидоров С.С.',
+            'piece_id': piece.pk, 'cut_length_mm': 0,
         }, format='json')
 
         self.assertEqual(response.status_code, 400)
@@ -216,15 +213,25 @@ class WriteOffApiTest(APITestCase):
         self.assertEqual(piece.length_mm, 6000)
 
     # ---------------------------------------------------------------- валидация
-    def test_write_off_missing_user(self):
+    def test_write_off_uses_session_user_even_when_payload_names_another_author(self):
         piece = self._make_pipe(6000)
         url = reverse('warehouse:api:write_off_create')
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_length_mm': 1000,
+            'user_ref': 'другой пользователь',
         }, format='json')
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn('user_ref', resp.json())
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(MetalMovement.objects.get(type=MetalMovement.Type.WRITE_OFF).user_ref, self.employee)
+
+    def test_anonymous_user_cannot_write_off(self):
+        piece = self._make_pipe(6000)
+        self.client.logout()
+        response = self.client.post(reverse('warehouse:api:write_off_create'), {
+            'piece_id': piece.pk, 'user_ref': self.employee.username,
+        }, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(MetalMovement.objects.filter(type=MetalMovement.Type.WRITE_OFF).exists())
 
     def test_write_off_cut_exceeds_length(self):
         piece = self._make_pipe(6000)
@@ -232,7 +239,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_length_mm': 7000,
-            'user_ref': 'Иванов И.И.',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('cut_length_mm', resp.json())
@@ -243,7 +249,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_length_mm': 1000,
-            'user_ref': 'Иванов И.И.',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('cut_length_mm', resp.json())
@@ -253,7 +258,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': 999999,
             'cut_length_mm': 1000,
-            'user_ref': 'Иванов И.И.',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
 
@@ -263,7 +267,6 @@ class WriteOffApiTest(APITestCase):
         resp = self.client.post(url, {
             'piece_id': piece.pk,
             'cut_length_mm': 1000,
-            'user_ref': 'Иванов И.И.',
             'order_id': 999999,
         }, format='json')
         self.assertEqual(resp.status_code, 400)

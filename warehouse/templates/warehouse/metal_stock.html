@@ -2,17 +2,21 @@
 {% load static %}
 
 {% block stock_actions %}
+{% if perms.warehouse.receive_metal and warehouse_access.capabilities.receive_metal %}
 <button type="button" class="wh-btn-action wh-btn-action--neutral" data-bs-toggle="modal" data-bs-target="#receiptModal">
     <i class="ti ti-truck-loading" aria-hidden="true"></i><span>Принять металл</span>
 </button>
+{% endif %}
+{% if perms.warehouse.write_off_metal and warehouse_access.capabilities.write_off_metal %}
 <button type="button" class="wh-btn-action wh-btn-action--danger" data-bs-toggle="modal" data-bs-target="#writeoffModal">
     <i class="ti ti-arrow-up-circle" aria-hidden="true"></i><span>Списать металл</span>
 </button>
+{% endif %}
 {% endblock %}
 
 {% block warehouse_modals %}
-{% include "warehouse/includes/_receipt_modal.html" %}
-{% include "warehouse/includes/_modal_write_off_metal.html" %}
+{% if warehouse_access.capabilities.receive_metal %}{% include "warehouse/includes/_receipt_modal.html" %}{% endif %}
+{% if warehouse_access.capabilities.write_off_metal %}{% include "warehouse/includes/_modal_write_off_metal.html" %}{% endif %}
 {% endblock %}
 
 {% block extra_js %}

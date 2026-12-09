@@ -21,6 +21,7 @@
     const body = document.body;
     const btn = document.getElementById('sidebarToggle');
     const icon = document.getElementById('sidebarToggleIcon');
+    if (!btn || !icon) return;
 
     const isMobile = () => window.matchMedia('(max-width: 991px)').matches;
 
@@ -55,9 +56,10 @@
 
 // ============ ПОИСК ПО "/" ============
 document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+    const search = document.getElementById('globalSearch');
+    if (search && e.key === '/' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
         e.preventDefault();
-        document.getElementById('globalSearch')?.focus();
+        search.focus();
     }
 });
 

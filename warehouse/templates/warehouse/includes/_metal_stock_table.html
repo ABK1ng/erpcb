@@ -15,14 +15,7 @@
         <table class="wh-table" aria-labelledby="metalStockTitle">
             <thead>
                 <tr>
-                    <th scope="col">Вид металла</th>
-                    <th scope="col">Тип материала</th>
-                    <th scope="col">Марка</th>
-                    <th scope="col">Номенклатура</th>
-                    <th scope="col" class="num">Длина куска, мм</th>
-                    <th scope="col" class="num">Общая длина, мм</th>
-                    <th scope="col" class="num">Количество, шт.</th>
-                    <th scope="col">Склад</th>
+                    {% include 'warehouse/includes/_stock_sort_headers.html' %}
                 </tr>
             </thead>
             <tbody>
@@ -34,7 +27,7 @@
                     </span></td>
                     <td>{{ row.nomenclature.type.name }}</td>
                     <td>{{ row.nomenclature.mark.name }}</td>
-                    <td class="fw-semibold text-wrap">{{ row.name }}</td>
+                    <td class="fw-semibold text-wrap">{{ row.nomenclature.size_display|default:"—" }}</td>
                     <td class="num">
                         {% if row.length_mm is not None %}
                         <span class="metal-stock-length" {% if row.is_offcut %}data-color="orange"{% endif %}>

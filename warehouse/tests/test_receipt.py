@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db.models import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -11,11 +12,14 @@ from warehouse.models import (
 from warehouse.services.metal_calc import calc_weight_per_m
 from warehouse.services.receipt import receive_piece
 
+from . import WarehouseAccountMixin
 
-class ReceivePieceTest(TestCase):
+
+class ReceivePieceTest(WarehouseAccountMixin, TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.warehouse, _ = Warehouse.objects.get_or_create(
             code='saw',
             defaults={'name': 'Пила', 'kind': 'metal', 'has_locations': False},
@@ -61,19 +65,22 @@ class ReceivePieceTest(TestCase):
     def test_receive_pipe(self):
         piece = receive_piece(
             nomenclature=self.nom_pipe, warehouse=self.warehouse,
-            dims={'length_mm': 6000}, user='ivanov',
+            dims={'length_mm': 6000}, user=self.employee,
         )
         self.assertEqual(piece.length_mm, 6000)
         self.assertEqual(piece.warehouse, self.warehouse)
-        self.assertEqual(piece.created_by, 'ivanov')
+        self.assertEqual(piece.created_by, self.employee)
 
         m = MetalMovement.objects.get(nomenclature=self.nom_pipe, type='receipt')
         self.assertEqual(m.length_mm, 6000)
+        self.assertEqual(m.user_ref, self.employee)
+        with self.assertRaises(ProtectedError):
+            self.employee.delete()
 
     def test_receive_sheet(self):
         piece = receive_piece(
             nomenclature=self.nom_sheet, warehouse=self.warehouse,
-            dims={'width_mm': 3000, 'height_mm': 1500}, user='ivanov',
+            dims={'width_mm': 3000, 'height_mm': 1500}, user=self.employee,
         )
         self.assertEqual(piece.width_mm, 3000)
         self.assertEqual(piece.height_mm, 1500)
@@ -84,7 +91,7 @@ class ReceivePieceTest(TestCase):
         # 50 кг / 2.7465 ≈ 18.205 м = 18205 мм
         piece = receive_piece(
             nomenclature=self.nom_circle_kg, warehouse=self.warehouse,
-            dims={'weight_kg': Decimal('50')}, user='ivanov',
+            dims={'weight_kg': Decimal('50')}, user=self.employee,
         )
         self.assertIsNotNone(piece.length_mm)
         self.assertGreater(piece.length_mm, 18100)
@@ -95,7 +102,7 @@ class ReceivePieceTest(TestCase):
         with self.assertRaises(ValidationError):
             receive_piece(
                 nomenclature=self.nom_pipe, warehouse=self.warehouse,
-                dims={'length_mm': 6000}, user='',
+                dims={'length_mm': 6000}, user=None,
             )
 
     def test_receive_wrong_dims(self):
@@ -103,7 +110,7 @@ class ReceivePieceTest(TestCase):
             receive_piece(
                 nomenclature=self.nom_pipe, warehouse=self.warehouse,
                 dims={'weight_kg': Decimal('10')},
-                user='ivanov',
+                user=self.employee,
             )
 
     def test_receive_on_addressed_warehouse_with_or_without_shelf(self):

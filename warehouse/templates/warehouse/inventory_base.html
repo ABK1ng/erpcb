@@ -17,7 +17,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">{{ page_title }}</h1>
-        {% if session %}<p class="small text-body-secondary mb-0">{{ session.warehouse.name }} · {{ session.responsible }} · {{ session.date|date:'d.m.Y H:i' }}</p>{% endif %}
+        {% if session %}<p class="small text-body-secondary mb-0">{{ session.warehouse.name }} · Ответственный {{ session.responsible }}{% if session.opened_by %} · Открыл {{ session.opened_by }}{% endif %} · {{ session.date|date:'d.m.Y H:i' }}</p>{% endif %}
     </div>
 </div>
 {% endblock %}

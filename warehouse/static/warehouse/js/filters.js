@@ -84,8 +84,16 @@
     });
 
     results.addEventListener('click', event => {
-        const link = event.target.closest('[data-filter-page]');
+        const link = event.target.closest('[data-filter-page], [data-stock-sort]');
         if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (link.hasAttribute('data-stock-sort')) {
+            const sort = form.elements.namedItem('sort');
+            const direction = form.elements.namedItem('direction');
+            if (!sort || !direction) return;
+            const params = new URL(link.href).searchParams;
+            sort.value = params.get('sort') || '';
+            direction.value = params.get('direction') || '';
+        }
         event.preventDefault();
         updateResults(link.dataset.filterPage);
     });

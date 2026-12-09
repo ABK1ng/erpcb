@@ -6,10 +6,13 @@ from django.utils import timezone
 
 from warehouse.models import GoodsKind, GoodsMovement, GoodsNomenclature, GoodsPiece, StorageLocation, Warehouse
 
+from . import WarehouseAccountMixin
 
-class GoodsOperationsTest(TestCase):
+
+class GoodsOperationsTest(WarehouseAccountMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.goods = GoodsNomenclature.objects.get(name='Перчатки')
         cls.metre = GoodsNomenclature.objects.create(
             kind=GoodsKind.objects.get(unit=GoodsKind.Unit.M), name='Шланг для теста',
@@ -28,14 +31,28 @@ class GoodsOperationsTest(TestCase):
         section = StorageLocation.objects.create(warehouse=cls.addressed, location_type='section', code='2', parent=rack)
         cls.shelf = StorageLocation.objects.create(warehouse=cls.addressed, location_type='shelf', code='3', parent=section)
 
+    def test_goods_stock_sorts_quantity_numerically_and_keeps_the_warehouse_filter(self):
+        GoodsPiece.objects.create(nomenclature=self.goods, warehouse=self.warehouse, quantity=10)
+        GoodsPiece.objects.create(nomenclature=self.tool, warehouse=self.warehouse, quantity=2)
+        url = reverse('warehouse:goods_stock')
+        for direction, quantities in (('desc', [10, 2]), ('asc', [2, 10])):
+            response = self.client.get(url, {
+                'sort': 'quantity', 'direction': direction, 'warehouse': self.warehouse.pk,
+            })
+            self.assertEqual([row['quantity'] for row in response.context['rows']], quantities)
+            links = response.context['stock_headers'][3]['links']
+            for order in ('asc', 'desc'):
+                self.assertIn(f'warehouse={self.warehouse.pk}', links[order])
+                self.assertIn(f'direction={order}', links[order])
+
     def receipt(self, nomenclature, **fields):
         return self.client.post(reverse('warehouse:api:goods_receipt'), {
-            'warehouse': self.warehouse.pk, 'nomenclature': nomenclature.pk, 'user_ref': 'Кладовщик', **fields,
+            'warehouse': self.warehouse.pk, 'nomenclature': nomenclature.pk, **fields,
         }, content_type='application/json')
 
     def write_off(self, piece, **fields):
         return self.client.post(reverse('warehouse:api:goods_write_off'), {
-            'piece_id': piece.pk, 'user_ref': 'Кладовщик', **fields,
+            'piece_id': piece.pk, **fields,
         }, content_type='application/json')
 
     def test_receipt_and_partial_then_full_write_off(self):

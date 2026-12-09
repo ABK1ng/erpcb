@@ -11,17 +11,22 @@ warehouse.api: api_material_types, api_marks, api_nomenclatures.
 """
 
 from django.core.exceptions import ValidationError as ModelValidationError
+from django.db import transaction
 
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import serializers, status
 
 from warehouse.models import (
     MetalKind,
     MetalPiece,
     MetalMovement,
+    WarehouseOperation as Operation,
 )
+from warehouse.permissions import warehouse_permissions
 from warehouse.serializers import (
     MetalKindSerializer,
     MetalPieceListSerializer,
@@ -32,16 +37,22 @@ from warehouse.serializers import (
 from warehouse.services.write_off import write_off_piece
 
 
-class MetalKindsAPI(APIView):
+class WarehouseAPIView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+
+class MetalKindsAPI(WarehouseAPIView):
     """Список видов металла (шаг 1 формы)."""
 
     def get(self, request):
+        warehouse_permissions(request).require_any(Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL)
         qs = MetalKind.objects.order_by('name')
         serializer = MetalKindSerializer(qs, many=True)
         return Response(serializer.data)
 
 
-class MetalPiecesAPI(APIView):
+class MetalPiecesAPI(WarehouseAPIView):
     """Список кусков выбранной номенклатуры на складе (шаг 2).
 
     Параметры запроса:
@@ -50,6 +61,8 @@ class MetalPiecesAPI(APIView):
     """
 
     def get(self, request):
+        access = warehouse_permissions(request)
+        access.require(Operation.WRITE_OFF_METAL)
         nomenclature_id = request.query_params.get('nomenclature')
         if not nomenclature_id:
             return Response(
@@ -62,16 +75,18 @@ class MetalPiecesAPI(APIView):
                 'nomenclature__kind', 'nomenclature__mark', 'warehouse',
                 'storage_location__warehouse', 'storage_location__parent__parent',
             ).order_by('warehouse__name', 'pk')
-            .filter(nomenclature_id=nomenclature_id)
+            .filter(nomenclature_id=nomenclature_id, warehouse__in=access.warehouses(Operation.WRITE_OFF_METAL))
         )
         warehouse_id = request.query_params.get('warehouse')
         if warehouse_id:
+            warehouse_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(warehouse_id)
+            access.require(Operation.WRITE_OFF_METAL, warehouse_id)
             qs = qs.filter(warehouse_id=warehouse_id)
         serializer = MetalPieceListSerializer(qs, many=True)
         return Response(serializer.data)
 
 
-class WriteOffCreateAPI(APIView):
+class WriteOffCreateAPI(WarehouseAPIView):
     """Списание металла с куска (атомарная операция).
 
     Ожидает JSON:
@@ -80,15 +95,17 @@ class WriteOffCreateAPI(APIView):
         remaining_width_mm / remaining_height_mm — размеры остатка листа (мм).
         cut_width_mm     — для листа: ширина отреза (мм).
         cut_height_mm    — для листа: высота отреза (мм).
-        user_ref         — кто списал (ФИО, обязательно)
         order_id         — заказ (опционально)
         comment          — комментарий (опционально)
 
-    Возвращает созданные движения и состояние куска после списания.
+    Автор берётся из сессии. Ответ содержит движения и состояние куска после списания.
     """
 
+    @transaction.atomic
     def post(self, request):
-        serializer = WriteOffRequestSerializer(data=request.data)
+        access = warehouse_permissions(request)
+        access.require(Operation.WRITE_OFF_METAL)
+        serializer = WriteOffRequestSerializer(data=request.data, context={'warehouse_access': access})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         piece = data['piece']
@@ -111,7 +128,7 @@ class WriteOffCreateAPI(APIView):
 
         try:
             movements = write_off_piece(
-                piece=piece, user=data['user_ref'], order=data['order'],
+                piece=piece, user=request.user, order=data['order'],
                 comment=data['comment'], **dimensions,
             )
         except ModelValidationError as error:
@@ -130,7 +147,7 @@ class WriteOffCreateAPI(APIView):
         return Response(WriteOffResponseSerializer(response).data, status=status.HTTP_201_CREATED)
 
 
-class MetalMovementsAPI(APIView):
+class MetalMovementsAPI(WarehouseAPIView):
     """История движений металла (списания, отходы, приходы).
 
     Параметры запроса:
@@ -140,9 +157,11 @@ class MetalMovementsAPI(APIView):
     """
 
     def get(self, request):
+        access = warehouse_permissions(request)
+        access.require(Operation.JOURNAL_METAL)
         qs = MetalMovement.objects.select_related(
-            'nomenclature', 'warehouse', 'order'
-        ).order_by('-created_at')
+            'nomenclature', 'warehouse', 'order', 'user_ref',
+        ).filter(warehouse__in=access.warehouses(Operation.JOURNAL_METAL)).order_by('-created_at')
 
         mtype = request.query_params.get('type')
         if mtype:
@@ -152,6 +171,8 @@ class MetalMovementsAPI(APIView):
             qs = qs.filter(nomenclature_id=nomenclature_id)
         warehouse_id = request.query_params.get('warehouse')
         if warehouse_id:
+            warehouse_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(warehouse_id)
+            access.require(Operation.JOURNAL_METAL, warehouse_id)
             qs = qs.filter(warehouse_id=warehouse_id)
 
         serializer = MetalMovementSerializer(qs[:200], many=True)

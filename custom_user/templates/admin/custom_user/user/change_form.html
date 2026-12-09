@@ -1,0 +1,11 @@
+{% extends "admin/change_form.html" %}
+{% load i18n admin_urls %}
+
+{% block object-tools-items %}
+  {{ block.super }}
+  <li>
+    <a href="{% url 'admin:custom_user_user_effective_permissions' original.pk|admin_urlquote %}">
+      {% translate "Эффективные права" %}
+    </a>
+  </li>
+{% endblock %}

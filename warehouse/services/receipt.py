@@ -2,6 +2,7 @@
 import uuid
 from decimal import Decimal
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -17,7 +18,7 @@ def receive_piece(
     nomenclature,
     warehouse,
     dims: dict,
-    user: str,
+    user: AbstractBaseUser,
     storage_location=None,
     comment: str = '',
     batch_id=None,
@@ -118,7 +119,7 @@ def receive_pieces_batch(
     *,
     nomenclature,
     warehouse,
-    user: str,
+    user: AbstractBaseUser,
     items: list[dict],
     storage_location=None,
     comment: str = '',

@@ -227,13 +227,7 @@
         event.preventDefault();
         if (saving || submit.disabled) return;
         if (!notifications.validate(form)) return;
-        const user = fields.user_ref.value.trim();
-        if (!user) {
-            notifications.show('danger', 'Укажите ФИО сотрудника.');
-            fields.user_ref.focus();
-            return;
-        }
-        const payload = {user_ref: user, order: fields.order.value, comment: fields.comment.value};
+        const payload = {order: fields.order.value, comment: fields.comment.value};
         if (fields.amount.value) payload[kind.unit === 'm' ? 'length_mm' : 'quantity'] = fields.amount.value;
         if (isReceipt) {
             payload.nomenclature = fields.nomenclature.value;

@@ -17,11 +17,15 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import TemplateView
+from custom_user.views import profile, profile_avatar
 
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('accounts/profile/', profile, name='profile'),
+    path('accounts/profile/avatar/', profile_avatar, name='profile_avatar'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('', TemplateView.as_view(template_name='dashboard.html'), name='dashboard'),
+    path('chats/', include('project_chats.urls')),
     path('warehouse/', include('warehouse.urls')),
 ]

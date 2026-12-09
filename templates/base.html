@@ -1,4 +1,4 @@
-{% load static nav %}
+{% load static nav chat_unread %}
 <!DOCTYPE html>
 <html lang="ru" data-bs-theme="light">
 <head>
@@ -18,14 +18,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
 
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 
     {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body{% block body_attributes %}{% endblock %}>
 
+{% block sidebar %}
 <aside class="sidebar" id="sidebar">
     <a href="{% url 'dashboard' %}" class="sidebar-brand text-decoration-none">
         <img src="{% static 'img/logo.png' %}" alt="APS Group" class="sidebar-brand-logo">
@@ -42,29 +43,39 @@
             </a>
         </div>
 
+        {% if warehouse_access.capabilities %}
         <div class="nav-section" data-color="orange">
             <div class="sidebar-section-label">Склад</div>
             <a class="nav-link {% nav_active 'index' %}" href="{% url 'warehouse:index' %}" title="Главная склада">
                 <i class="ti ti-home nav-icon"></i>
                 <span class="nav-label">Главная склада</span>
             </a>
+            {% if warehouse_access.capabilities.view_metal_stock %}
             <a class="nav-link {% nav_active 'metal_stock' %}" href="{% url 'warehouse:metal_stock' %}" title="Остатки металла">
                 <i class="ti ti-dimensions nav-icon"></i>
                 <span class="nav-label">Остатки металла</span>
             </a>
+            {% endif %}
+            {% if warehouse_access.capabilities.view_goods_stock %}
             <a class="nav-link {% nav_active 'goods_stock' %}" href="{% url 'warehouse:goods_stock' %}" title="Остатки товара">
                 <i class="ti ti-package nav-icon"></i>
                 <span class="nav-label">Остатки товара</span>
             </a>
+            {% endif %}
+            {% if warehouse_access.capabilities.view_metal_journal or warehouse_access.capabilities.view_goods_journal %}
             <a class="nav-link {% nav_active 'movements' 'metal_movements' 'goods_movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
                 <i class="ti ti-arrows-exchange nav-icon"></i>
                 <span class="nav-label">Движения</span>
             </a>
+            {% endif %}
+            {% if warehouse_access.capabilities.conduct_inventory %}
             <a class="nav-link {% nav_active 'inventory_list' %}" href="{% url 'warehouse:inventory_list' %}" title="Инвентаризация">
                 <i class="ti ti-clipboard-check nav-icon"></i>
                 <span class="nav-label">Инвентаризация</span>
             </a>
+            {% endif %}
         </div>
+        {% endif %}
 
     </nav>
 
@@ -73,8 +84,10 @@
         <span>Онлайн</span>
     </div>
 </aside>
+{% endblock %}
 
 <div class="app-wrapper">
+    {% block topbar %}
     <header class="topbar">
         <div class="topbar-left">
             <button class="btn-icon" id="sidebarToggle" title="Свернуть меню">
@@ -92,11 +105,19 @@
                 <i class="ti ti-moon" id="themeToggleIcon"></i>
             </button>
 
+            {% if user.is_authenticated %}
+            {% unread_message_count as unread_count %}
             <div class="dropdown">
-                <button class="topbar-user" data-bs-toggle="dropdown" aria-expanded="false">
-                    <div class="avatar">
+                <button class="topbar-user" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Меню пользователя {{ user.get_full_name|default:user.username }}" aria-describedby="profile-unread-status">
+                    <span class="avatar">
+                        {% if user.has_avatar %}
+                        <img class="avatar-photo" src="{% url 'profile_avatar' %}" alt="">
+                        {% else %}
                         {% if user.first_name or user.last_name %}{{ user.first_name|first|default:"" }}{{ user.last_name|first|default:"" }}{% else %}{{ user.username|first|upper }}{% endif %}
-                    </div>
+                        {% endif %}
+                        <span class="profile-unread-count" id="profile-unread-count" aria-hidden="true" data-unread-url="{% url 'project_chats:unread' %}"{% if not unread_count %} hidden{% endif %}>{{ unread_count }}</span>
+                    </span>
+                    <span class="visually-hidden" id="profile-unread-status" aria-live="polite">{% if unread_count %}Непрочитанных сообщений: {{ unread_count }}{% endif %}</span>
                     <div class="user-meta">
                         <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
                         <div class="user-role">{{ user.groups.first.name|default:"Пользователь" }}</div>
@@ -104,7 +125,14 @@
                     <i class="ti ti-chevron-down"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="#"><i class="ti ti-user me-2"></i>Профиль</a></li>
+                    <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="ti ti-user me-2"></i>Профиль</a></li>
+                    <li>
+                        <a class="dropdown-item profile-messages-link" href="{% url 'project_chats:index' %}" aria-describedby="profile-unread-status"{% if request.resolver_match.namespace == 'project_chats' %} aria-current="true"{% endif %}>
+                            <i class="ti ti-messages" aria-hidden="true"></i>
+                            <span>Сообщения</span>
+                            <span class="profile-menu-unread-count" id="profile-menu-unread-count" aria-hidden="true"{% if not unread_count %} hidden{% endif %}>{{ unread_count }}</span>
+                        </a>
+                    </li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <form method="post" action="{% url 'logout' %}">
@@ -116,8 +144,12 @@
                     </li>
                 </ul>
             </div>
+            {% else %}
+            <a class="btn btn-primary text-white" href="{% url 'login' %}">Войти</a>
+            {% endif %}
         </div>
     </header>
+    {% endblock %}
 
     <main class="app-main">
 
@@ -142,7 +174,8 @@
 <div id="modal-container"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/app.js' %}?v=2"></script>
+{% if user.is_authenticated %}<script src="{% static 'project_chats/chats.js' %}?v=5" defer></script>{% endif %}
 {% block extra_js %}{% endblock %}
 </body>
 </html>

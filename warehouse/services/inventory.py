@@ -3,14 +3,16 @@ from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from warehouse.models import (
     GoodsKind, GoodsMovement, GoodsPiece, InventoryGoodsCount, InventoryMetalCount,
     InventorySession, MetalInventoryLine, MetalMovement, MetalNomenclature, MetalPiece, Warehouse,
+    WarehouseOperation as Operation,
 )
+from warehouse.permissions import WarehousePermissions
 
 from .goods import validate_amount
 from .metal_calc import mm_to_kg
@@ -18,13 +20,16 @@ from .stock_lock import lock_warehouse
 
 
 @transaction.atomic
-def start_inventory(warehouse_id, responsible):
+def start_inventory(warehouse_id, responsible, *, opened_by):
+    WarehousePermissions(opened_by).require(Operation.INVENTORY, warehouse_id)
+    if not WarehousePermissions(responsible).allows(Operation.INVENTORY, warehouse_id):
+        raise ValidationError('У выбранного сотрудника нет права проводить инвентаризацию на этом складе.')
     warehouse = lock_warehouse(warehouse_id)
     if warehouse is None or not warehouse.is_active:
         raise ValidationError('Выберите действующий склад.')
     if InventorySession.objects.filter(warehouse=warehouse, status=InventorySession.Status.OPEN).exists():
         raise ValidationError('На этом складе уже идёт инвентаризация.')
-    return InventorySession.objects.create(warehouse=warehouse, responsible=responsible)
+    return InventorySession.objects.create(warehouse=warehouse, responsible=responsible, opened_by=opened_by)
 
 
 def open_session(session, revision=None):
@@ -92,18 +97,6 @@ def remove_count(session, category, line_id):
     lines = session.metal_counts if category == 'metal' else session.goods_counts
     if lines.filter(pk=line_id).delete()[0]:
         advance_revision(session)
-
-
-@transaction.atomic
-def cancel_inventory(session):
-    session = open_session(session)
-    finish_session(session, InventorySession.Status.CANCELLED)
-
-
-def finish_session(session, status):
-    session.status = status
-    session.closed_at = timezone.now()
-    session.save(update_fields=['status', 'closed_at'])
 
 
 def metal_key(piece):
@@ -187,7 +180,7 @@ class Reconciliation:
         self.metal_stock.delete()
         self.goods_stock.delete()
 
-        base = dict(warehouse_id=self.session.warehouse_id, created_by=self.session.responsible)
+        base = dict(warehouse_id=self.session.warehouse_id, created_by_id=self.session.opened_by_id)
         MetalPiece.objects.bulk_create([
             MetalPiece(
                 **base, nomenclature_id=line.nomenclature_id, storage_location_id=line.storage_location_id,
@@ -210,7 +203,7 @@ class Reconciliation:
         for row in self.differences:
             base = dict(
                 nomenclature=row.item.nomenclature, warehouse_id=self.session.warehouse_id,
-                inventory_session=self.session, user_ref=self.session.responsible,
+                inventory_session=self.session, user_ref_id=self.session.opened_by_id,
             )
             if row.category == 'metal':
                 movement_type = MetalMovement.Type.INVENTORY_SURPLUS if row.delta > 0 else MetalMovement.Type.INVENTORY_SHORTAGE
@@ -236,11 +229,16 @@ class Reconciliation:
 
 
 @transaction.atomic
-def close_inventory(session, revision, confirm_empty=False):
+def close_inventory(session, revision, confirm_empty=False, *, user):
     session = open_session(session, revision)
+    WarehousePermissions(user).require(Operation.INVENTORY, session.warehouse_id)
+    if session.opened_by_id != user.pk:
+        raise PermissionDenied
     reconciliation = Reconciliation(session)
     if not (reconciliation.metal_counts or reconciliation.goods_counts or confirm_empty):
         raise ValidationError('Подтвердите, что выбранный склад пуст.')
     reconciliation.record_movements()
     reconciliation.replace_stock()
-    finish_session(session, InventorySession.Status.CLOSED)
+    session.status = InventorySession.Status.CLOSED
+    session.closed_at = timezone.now()
+    session.save(update_fields=['status', 'closed_at'])

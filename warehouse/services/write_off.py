@@ -1,4 +1,5 @@
 """Сервис списания металла."""
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -14,7 +15,7 @@ def write_off_piece(
     piece: MetalPiece,
     remaining: dict | None = None,
     sheet_cut: tuple[int, int] | None = None,
-    user: str,
+    user: AbstractBaseUser,
     order=None,
     comment: str = '',
 ) -> list[MetalMovement]:

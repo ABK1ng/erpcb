@@ -80,9 +80,8 @@
                   <div class="field-hint" id="goodsAmountHint"></div>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="goodsOperator"><span data-goods-operator-label></span> <span class="text-danger">*</span></label>
-                  <input class="form-control" id="goodsOperator" name="user_ref" placeholder="ФИО ответственного"
-                         autocomplete="name" maxlength="150" required>
+                  <label class="form-label" for="goodsOperator" data-goods-operator-label></label>
+                  <input class="form-control" id="goodsOperator" value="{{ request.user }}" readonly>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label" for="goodsOrder">Заказ / Проект</label>

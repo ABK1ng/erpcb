@@ -10,7 +10,7 @@
 {% else %}
 <div class="wh-card stock-panel d-flex flex-wrap justify-content-between align-items-center p-3 gap-2">
     <span><strong>{{ session.get_status_display }}</strong>{% if session.closed_at %} · {{ session.closed_at|date:'d.m.Y H:i' }}{% endif %}</span>
-    {% if session.status == 'closed' %}<a class="btn stock-reset" href="{% url 'warehouse:movements' %}?inventory={{ session.pk }}">Движения инвентаризации</a>{% endif %}
+    {% if session.status == 'closed' and can_view_journal %}<a class="btn stock-reset" href="{% url 'warehouse:movements' %}?inventory={{ session.pk }}">Движения инвентаризации</a>{% endif %}
 </div>
 {% endif %}
 
@@ -38,6 +38,7 @@
             </tbody>
         </table>
     </div>
+    {% if can_close %}
     <form class="p-3" method="post" action="?review=1">
         {% csrf_token %}
         <input type="hidden" name="action" value="close">
@@ -54,8 +55,9 @@
             <a class="btn stock-reset" href="{% url 'warehouse:inventory_detail' session.pk %}">Вернуться к пересчёту</a>
         </div>
     </form>
+    {% endif %}
 </section>
-{% elif is_open %}
+{% elif can_edit_count %}
 <div class="row g-3 align-items-start">
     {% for category, form in count_forms.items %}
     <div class="{% if count_forms|length == 2 %}col-lg-6{% else %}col-lg-8{% endif %}">
@@ -79,7 +81,7 @@
     <div class="wh-card-head"><h2 class="wh-card-title" id="inventoryFactTitle">Фактические остатки</h2></div>
     <div class="wh-table-wrap" role="region" aria-label="Фактические остатки" tabindex="0">
         <table class="wh-table">
-            <thead><tr><th>Номенклатура</th><th>Размер</th><th>Полка</th><th class="num">Количество</th>{% if is_open and not review %}<th>Действие</th>{% endif %}</tr></thead>
+            <thead><tr><th>Номенклатура</th><th>Размер</th><th>Полка</th><th class="num">Количество</th>{% if can_edit_count and not review %}<th>Действие</th>{% endif %}</tr></thead>
             <tbody>
                 {% for row in metal_lines %}
                 <tr>
@@ -89,7 +91,7 @@
                     <td class="num text-nowrap">{{ row.count }} шт.
                         {% if row.weight_kg is not None %}<span class="wh-cell-sub">{{ row.weight_kg|floatformat:'-3' }} кг за кусок</span>{% endif %}
                     </td>
-                    {% if is_open and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='metal' %}{% endif %}
+                    {% if can_edit_count and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='metal' %}{% endif %}
                 </tr>
                 {% endfor %}
                 {% for row in goods_lines %}
@@ -99,29 +101,19 @@
                     <td class="num text-nowrap">
                         {% if row.length_mm is not None %}{{ row.length_mm }} мм{% else %}{{ row.quantity|floatformat:'-3' }} {{ row.nomenclature.kind.get_unit_display }}{% endif %}
                     </td>
-                    {% if is_open and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='goods' %}{% endif %}
+                    {% if can_edit_count and not review %}{% include 'warehouse/includes/_inventory_remove.html' with category='goods' %}{% endif %}
                 </tr>
                 {% endfor %}
                 {% if not metal_lines and not goods_lines %}
-                <tr><td colspan="{% if is_open and not review %}5{% else %}4{% endif %}"><div class="wh-empty"><p>Пока ничего не внесено.</p></div></td></tr>
+                <tr><td colspan="{% if can_edit_count and not review %}5{% else %}4{% endif %}"><div class="wh-empty"><p>Пока ничего не внесено.</p></div></td></tr>
                 {% endif %}
             </tbody>
         </table>
     </div>
 </section>
 
-{% if is_open and not review %}
-<details class="wh-card stock-panel p-3">
-    <summary>Отменить инвентаризацию</summary>
-    <p class="small text-body-secondary mt-2">Склад откроется для операций с прежними остатками.</p>
-    <form method="post">
-        {% csrf_token %}
-        <button class="btn btn-outline-danger btn-sm" type="submit" name="action" value="cancel">Подтвердить отмену</button>
-    </form>
-</details>
-{% endif %}
 {% endblock %}
 
 {% block extra_js %}
-{% if is_open and not review %}<script src="{% static 'warehouse/js/inventory.js' %}" defer></script>{% endif %}
+{% if can_edit_count and not review %}<script src="{% static 'warehouse/js/inventory.js' %}" defer></script>{% endif %}
 {% endblock %}

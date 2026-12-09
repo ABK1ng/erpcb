@@ -34,6 +34,8 @@
     <form class="stock-filters p-3" action="{% url stock_route %}" method="get"
           data-results-url="{% url stock_table_route %}" data-refresh-event="{{ stock_refresh_event }}"
           data-results-id="warehouseStockResults" data-error-id="warehouseStockError">
+        <input type="hidden" name="sort" value="{{ stock_sort }}">
+        <input type="hidden" name="direction" value="{{ stock_direction }}">
         <div class="row g-3 align-items-end">
             {% for field in filters %}
             <div class="col-sm-6 col-lg-4 col-xxl">
@@ -60,5 +62,5 @@
 
 {% block extra_js %}
 {% include "warehouse/includes/_notifications.html" %}
-<script src="{% static 'warehouse/js/filters.js' %}"></script>
+<script src="{% static 'warehouse/js/filters.js' %}?v=2"></script>
 {% endblock %}

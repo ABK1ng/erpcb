@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
+    &rsaquo; <a href="{% url 'admin:custom_user_user_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; <a href="{% url 'admin:custom_user_user_change' employee.pk|admin_urlquote %}">{{ employee }}</a>
+    &rsaquo; {% translate "Эффективные права" %}
+  </div>
+{% endblock %}
+
+{% block content %}
+  <h2>{{ employee }} ({{ employee.username }})</h2>
+
+  <h3>{% translate "Текущие должности" %}</h3>
+  <ul>
+    {% for position in positions %}
+      <li>{{ position.name }}</li>
+    {% empty %}
+      <li>{% translate "Нет текущих должностей" %}</li>
+    {% endfor %}
+  </ul>
+
+  <h3>{% translate "Группы" %}</h3>
+  <ul>
+    {% for group in groups %}
+      <li>{{ group.name }}</li>
+    {% empty %}
+      <li>{% translate "Нет групп" %}</li>
+    {% endfor %}
+  </ul>
+
+  <h3>{% translate "Доступ к складам" %}</h3>
+  {% if warehouse_scopes %}
+    <table>
+      <thead>
+        <tr><th scope="col">{% translate "Операция" %}</th><th scope="col">{% translate "Склады" %}</th></tr>
+      </thead>
+      <tbody>
+        {% for operation, warehouses in warehouse_scopes %}
+        <tr>
+          <th scope="row">{{ operation }}</th>
+          <td>{% if warehouses is None %}{% translate "Все склады" %}{% else %}{{ warehouses|join:", " }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>{% translate "Нет доступа к складам" %}</p>
+  {% endif %}
+
+  <h3>{% translate "Права по приложениям" %}</h3>
+  {% for app_label, permissions in permissions_by_app.items %}
+    <h4>{{ app_label }}</h4>
+    <ul>
+      {% for permission in permissions %}
+        <li><code>{{ app_label }}.{{ permission }}</code></li>
+      {% endfor %}
+    </ul>
+  {% empty %}
+    <p>{% translate "Нет эффективных прав" %}</p>
+  {% endfor %}
+{% endblock %}

@@ -7,8 +7,8 @@ METAL_ICONS = {
     'Лист': 'ti-file',
     'Труба': 'ti-circle-dotted',
     'Профиль': 'ti-square',
-    'Круг': 'ti-circle',
-    'Квадрат': 'ti-square-rounded',
+    'Круг': 'ti-metal-circle-filled',
+    'Квадрат': 'ti-metal-square-filled',
     'Шестигранник': 'ti-hexagon',
     'Уголок': 'ti-corner-down-left',
 }

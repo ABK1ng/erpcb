@@ -3,7 +3,10 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponseBadRequest
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,13 +14,15 @@ from django.views.decorators.http import require_http_methods
 
 from .models import (
     GoodsKind, GoodsNomenclature, InventorySession, MetalNomenclature, StorageLocation, Warehouse,
+    WarehouseOperation as Operation,
 )
+from .permissions import warehouse_permissions
 from .services import inventory
 
 
-def available_warehouses():
+def available_warehouses(warehouses):
     open_ids = InventorySession.objects.filter(status=InventorySession.Status.OPEN).values('warehouse_id')
-    return Warehouse.objects.filter(is_active=True).exclude(pk__in=open_ids)
+    return warehouses.filter(is_active=True).exclude(pk__in=open_ids)
 
 
 class InventoryForm(forms.Form):
@@ -31,11 +36,13 @@ class InventoryForm(forms.Form):
 
 class StartForm(InventoryForm):
     warehouse = forms.ModelChoiceField(queryset=Warehouse.objects.none(), label='Склад')
-    responsible = forms.CharField(max_length=150, label='Ответственный за пересчёт')
+    responsible = forms.ModelChoiceField(
+        queryset=get_user_model().objects.filter(is_active=True), label='Ответственный за пересчёт',
+    )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, warehouses, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['warehouse'].queryset = available_warehouses()
+        self.fields['warehouse'].queryset = warehouses
 
 
 class CountForm(InventoryForm):
@@ -122,36 +129,55 @@ class RemoveForm(forms.Form):
     line_id = forms.IntegerField(min_value=1, max_value=2**63 - 1)
 
 
+@login_required
 @require_http_methods(['GET', 'POST'])
 def inventory_list(request):
-    form = StartForm(request.POST if request.method == 'POST' else None)
+    access = warehouse_permissions(request)
+    access.require(Operation.INVENTORY)
+    warehouses = access.warehouses(Operation.INVENTORY)
+    available = available_warehouses(warehouses)
+    if request.method == 'POST':
+        access.require_selected_warehouse(request.POST.get('warehouse'), Operation.INVENTORY)
+    form = StartForm(
+        request.POST if request.method == 'POST' else None,
+        initial={'responsible': request.user.pk}, warehouses=available,
+    )
     if request.method == 'POST' and form.is_valid():
         try:
-            session = inventory.start_inventory(form.cleaned_data['warehouse'].pk, form.cleaned_data['responsible'])
+            session = inventory.start_inventory(
+                form.cleaned_data['warehouse'].pk, form.cleaned_data['responsible'], opened_by=request.user,
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:
             return redirect('warehouse:inventory_detail', pk=session.pk)
 
-    sessions = InventorySession.objects.select_related('warehouse').order_by('-date', '-pk')
+    sessions = InventorySession.objects.filter(warehouse__in=warehouses).select_related(
+        'warehouse', 'responsible', 'opened_by',
+    ).order_by('-date', '-pk')
     return render(request, 'warehouse/inventory_list.html', {
-        'page_title': 'Инвентаризация', 'form': form, 'has_available': available_warehouses().exists(),
+        'page_title': 'Инвентаризация', 'form': form, 'has_available': available.exists(),
         'open_sessions': sessions.filter(status=InventorySession.Status.OPEN),
         'history': Paginator(sessions.exclude(status=InventorySession.Status.OPEN), 25).get_page(request.GET.get('page')),
     })
 
 
+@login_required
 @require_http_methods(['GET', 'POST'])
 def inventory_detail(request, pk):
-    session = get_object_or_404(InventorySession.objects.select_related('warehouse'), pk=pk)
+    session = get_object_or_404(InventorySession.objects.select_related('warehouse', 'responsible', 'opened_by'), pk=pk)
+    access = warehouse_permissions(request)
+    access.require(Operation.INVENTORY, session.warehouse_id)
     action = request.POST.get('action')
     detail_url = reverse('warehouse:inventory_detail', kwargs={'pk': pk})
     is_open = session.status == InventorySession.Status.OPEN
+    is_opener = session.opened_by_id == request.user.pk
+    can_edit_count = is_open and (is_opener or session.responsible_id == request.user.pk)
     count_forms = {}
     for category, available, form_class in (
         ('metal', inventory.counts_metal, MetalCountForm), ('goods', inventory.counts_goods, GoodsCountForm),
     ):
-        if is_open and available(session.warehouse):
+        if can_edit_count and available(session.warehouse):
             count_forms[category] = form_class(
                 request.POST if action == category else None, prefix=category, warehouse=session.warehouse,
                 initial={
@@ -161,6 +187,12 @@ def inventory_detail(request, pk):
             )
 
     if request.method == 'POST':
+        if action not in {'metal', 'goods', 'remove', 'close'}:
+            return HttpResponseBadRequest('Действие для инвентаризации недоступно.')
+        if action == 'close' and not is_opener:
+            raise PermissionDenied
+        if is_open and action != 'close' and not can_edit_count:
+            raise PermissionDenied
         try:
             if not is_open:
                 raise ValidationError('Эта инвентаризация уже завершена.')
@@ -189,12 +221,8 @@ def inventory_detail(request, pk):
                 form = CloseForm(request.POST)
                 if not form.is_valid():
                     raise ValidationError('Проверьте расхождения перед закрытием.')
-                inventory.close_inventory(session, **form.cleaned_data)
+                inventory.close_inventory(session, user=request.user, **form.cleaned_data)
                 messages.success(request, 'Остатки обновлены. Склад открыт для операций.')
-                return redirect(detail_url)
-            elif action == 'cancel':
-                inventory.cancel_inventory(session)
-                messages.success(request, 'Инвентаризация отменена. Склад открыт для операций.')
                 return redirect(detail_url)
             else:
                 raise ValidationError('Выберите действие для этой инвентаризации.')
@@ -210,6 +238,11 @@ def inventory_detail(request, pk):
     return render(request, 'warehouse/inventory_detail.html', {
         'page_title': f'Инвентаризация №{session.pk}', 'session': session,
         'is_open': is_open, 'review': review,
+        'can_close': is_open and is_opener, 'can_edit_count': can_edit_count,
+        'can_view_journal': any(
+            access.allows(operation, session.warehouse_id)
+            for operation in (Operation.JOURNAL_METAL, Operation.JOURNAL_GOODS)
+        ),
         'count_forms': count_forms, 'metal_lines': metal_lines, 'goods_lines': goods_lines,
         'differences': inventory.Reconciliation(session).differences if review else None,
     })

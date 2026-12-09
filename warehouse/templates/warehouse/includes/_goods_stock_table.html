@@ -15,11 +15,7 @@
         <table class="wh-table" aria-labelledby="goodsStockTitle">
             <thead>
                 <tr>
-                    <th scope="col">Вид товара</th>
-                    <th scope="col">Номенклатура</th>
-                    <th scope="col">Единица учёта</th>
-                    <th scope="col" class="num">Количество</th>
-                    <th scope="col">Склад</th>
+                    {% include 'warehouse/includes/_stock_sort_headers.html' %}
                 </tr>
             </thead>
             <tbody>

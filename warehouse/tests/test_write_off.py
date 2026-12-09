@@ -10,11 +10,14 @@ from warehouse.models import (
 from warehouse.services.receipt import receive_piece
 from warehouse.services.write_off import write_off_piece
 
+from . import WarehouseAccountMixin
 
-class WriteOffPieceTest(TestCase):
+
+class WriteOffPieceTest(WarehouseAccountMixin, TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.warehouse, _ = Warehouse.objects.get_or_create(
             code='saw',
             defaults={'name': 'Пила', 'kind': 'metal', 'has_locations': False},
@@ -43,14 +46,14 @@ class WriteOffPieceTest(TestCase):
     def _make_pipe(self, length_mm=6000):
         return receive_piece(
             nomenclature=self.nom_pipe, warehouse=self.warehouse,
-            dims={'length_mm': length_mm}, user='ivanov',
+            dims={'length_mm': length_mm}, user=self.employee,
         )
 
     def test_write_off_simple(self):
         piece = self._make_pipe(6000)
         movements = write_off_piece(
             piece=piece, remaining={'length_mm': 4000},
-            user='operator1', order=self.order,
+            user=self.employee, order=self.order,
         )
         self.assertEqual(len(movements), 1)
         self.assertEqual(movements[0].type, 'write_off')
@@ -64,7 +67,7 @@ class WriteOffPieceTest(TestCase):
         piece = self._make_pipe(6000)
         movements = write_off_piece(
             piece=piece, remaining={'length_mm': 0},
-            user='operator1',
+            user=self.employee,
         )
         # При остатке 0 — только write_off, без waste
         self.assertEqual(len(movements), 1)
@@ -78,7 +81,7 @@ class WriteOffPieceTest(TestCase):
         # Остаток 500 мм < порога 1000 → в отходы
         movements = write_off_piece(
             piece=piece, remaining={'length_mm': 500},
-            user='operator1',
+            user=self.employee,
         )
         self.assertEqual(len(movements), 2)
         self.assertEqual(movements[0].length_mm, 5500)
@@ -91,7 +94,7 @@ class WriteOffPieceTest(TestCase):
         piece = self._make_pipe(6000)
         movements = write_off_piece(
             piece=piece, remaining={'length_mm': 1500},
-            user='operator1',
+            user=self.employee,
         )
         self.assertEqual(len(movements), 1)
         self.assertEqual(movements[0].length_mm, 4500)
@@ -104,7 +107,7 @@ class WriteOffPieceTest(TestCase):
         with self.assertRaises(ValidationError):
             write_off_piece(
                 piece=piece, remaining={'length_mm': 7000},
-                user='operator1',
+                user=self.employee,
             )
 
     def test_write_off_no_change_raises(self):
@@ -112,7 +115,7 @@ class WriteOffPieceTest(TestCase):
         with self.assertRaises(ValidationError):
             write_off_piece(
                 piece=piece, remaining={'length_mm': 6000},
-                user='operator1',
+                user=self.employee,
             )
 
     def test_write_off_without_user_raises(self):
@@ -120,5 +123,5 @@ class WriteOffPieceTest(TestCase):
         with self.assertRaises(ValidationError):
             write_off_piece(
                 piece=piece, remaining={'length_mm': 4000},
-                user='',
+                user=None,
             )

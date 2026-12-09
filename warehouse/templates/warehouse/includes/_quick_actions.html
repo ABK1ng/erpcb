@@ -1,7 +1,8 @@
+{% if warehouse_access.capabilities.receive_metal or warehouse_access.capabilities.receive_goods or warehouse_access.capabilities.write_off_metal or warehouse_access.capabilities.write_off_goods %}
 <section>
     <h2 class="wh-section-title">Быстрые действия</h2>
     <div class="wh-actions">
-        {# Принять металл → модалка #}
+        {% if perms.warehouse.receive_metal and warehouse_access.capabilities.receive_metal %}
         <button type="button"
                 class="wh-action"
                 data-color="green"
@@ -14,7 +15,9 @@
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
         </button>
+        {% endif %}
 
+        {% if perms.warehouse.receive_goods and warehouse_access.capabilities.receive_goods %}
         <button type="button" class="wh-action" data-color="green" data-bs-toggle="modal"
                 data-bs-target="#goodsMovementModal" data-goods-mode="receipt">
             <span class="wh-action-icon"><i class="ti ti-package-import"></i></span>
@@ -24,7 +27,9 @@
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
         </button>
+        {% endif %}
 
+        {% if perms.warehouse.write_off_metal and warehouse_access.capabilities.write_off_metal %}
         <button type="button"
                 class="wh-action"
                 data-color="red"
@@ -37,7 +42,9 @@
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
         </button>
+        {% endif %}
 
+        {% if perms.warehouse.write_off_goods and warehouse_access.capabilities.write_off_goods %}
         <button type="button" class="wh-action" data-color="red" data-bs-toggle="modal"
                 data-bs-target="#goodsMovementModal" data-goods-mode="write-off">
             <span class="wh-action-icon"><i class="ti ti-package-export"></i></span>
@@ -47,5 +54,7 @@
             </span>
             <i class="ti ti-arrow-up-right wh-action-arrow"></i>
         </button>
+        {% endif %}
     </div>
 </section>
+{% endif %}

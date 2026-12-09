@@ -198,7 +198,7 @@
             piece: '#' + piece.id + ' · ' + sizeText(piece),
             cut: preview && preview.cuts.map(sizeText).join(' + '),
             remainder: preview && (remaining.join(' + ') || 'Остатка на складе нет'),
-            operator: fields.user_ref.value.trim(),
+            operator: fields.operator.value,
             movements: movement,
         };
         if (!preview) values.cut = piece.length_mm == null ? 'Проверьте размеры остатка' : 'Проверьте размеры отреза';
@@ -305,18 +305,12 @@
     piecesList.addEventListener('change', event => {
         selectPiece(pieces.find(piece => String(piece.id) === event.target.value) ?? null);
     });
-    for (const input of [...sizeInputs, fields.user_ref]) input.addEventListener('input', updateSummary);
+    for (const input of sizeInputs) input.addEventListener('input', updateSummary);
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (saving || !selectedPiece) return;
         if (!notifications.validate(form)) return;
-        const user = fields.user_ref.value.trim();
-        if (!user) {
-            notifications.show('danger', 'Укажите ФИО сотрудника.');
-            fields.user_ref.focus();
-            return;
-        }
         if (kind === 'Лист') {
             if (Boolean(remainingWidth.value) !== Boolean(remainingHeight.value)) {
                 notifications.show('danger', 'Укажите ширину и высоту остатка или оставьте оба поля пустыми.');
@@ -331,7 +325,6 @@
 
         const payload = {
             piece_id: selectedPiece.id,
-            user_ref: user,
             order_id: fields.order_id.value ? Number(fields.order_id.value) : null,
             comment: fields.comment.value,
         };

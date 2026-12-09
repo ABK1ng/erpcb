@@ -7,7 +7,9 @@ from warehouse.models import (
     MetalPiece,
     MetalMovement,
     Order,
+    WarehouseOperation as Operation,
 )
+from warehouse.services.stock_lock import lock_warehouse
 
 
 class MetalKindSerializer(serializers.ModelSerializer):
@@ -67,6 +69,7 @@ class MetalMovementSerializer(serializers.ModelSerializer):
     """Движение металла (списание / отходы / приход)."""
 
     type_display = serializers.CharField(source='get_type_display', read_only=True)
+    user_ref = serializers.StringRelatedField()
 
     class Meta:
         model = MetalMovement
@@ -109,10 +112,6 @@ class WriteOffRequestSerializer(serializers.Serializer):
     )
     remaining_width_mm = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     remaining_height_mm = serializers.IntegerField(required=False, allow_null=True, min_value=1)
-    user_ref = serializers.CharField(
-        max_length=150, required=True,
-        help_text='Кто списал (ФИО, обязательно).',
-    )
     order_id = serializers.IntegerField(
         required=False, allow_null=True,
         help_text='Заказ (опционально).',
@@ -123,13 +122,19 @@ class WriteOffRequestSerializer(serializers.Serializer):
     )
 
     def validate_piece_id(self, value):
+        pieces = MetalPiece.objects.filter(pk=value)
+        warehouse_id = pieces.values_list('warehouse_id', flat=True).first()
+        if warehouse_id is None:
+            raise serializers.ValidationError('Кусок металла не найден')
+        self.context['warehouse_access'].require(Operation.WRITE_OFF_METAL, warehouse_id)
+        # Приёмка, списание и инвентаризация блокируют сначала склад, затем остатки.
+        lock_warehouse(warehouse_id)
         try:
-            piece = MetalPiece.objects.select_for_update(of=('self',)).select_related(
+            return pieces.select_for_update(of=('self',)).select_related(
                 'nomenclature__kind', 'nomenclature__mark', 'warehouse'
-            ).get(pk=value)
+            ).get(warehouse_id=warehouse_id)
         except MetalPiece.DoesNotExist:
             raise serializers.ValidationError('Кусок металла не найден')
-        return piece
 
     def validate(self, attrs):
         piece = attrs['piece_id']

@@ -10,10 +10,13 @@ from warehouse.models import (
     MetalKind, MetalMovement, MetalNomenclature, Order, Warehouse,
 )
 
+from . import WarehouseAccountMixin
 
-class MovementJournalTest(TestCase):
+
+class MovementJournalTest(WarehouseAccountMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         metal_kind, _ = MetalKind.objects.get_or_create(name='Труба')
         material = MaterialType.objects.create(name='Сталь для журнала')
         mark = MaterialMark.objects.create(name='Марка журнала', material_type=material)
@@ -37,13 +40,13 @@ class MovementJournalTest(TestCase):
         ):
             MetalMovement.objects.create(
                 type=MetalMovement.Type.RECEIPT, nomenclature=pipe, warehouse=cls.warehouse,
-                length_mm=length, user_ref='Кладовщик', batch_id=batch_id, is_reverted=is_reverted,
+                length_mm=length, user_ref=cls.employee, batch_id=batch_id, is_reverted=is_reverted,
             )
         MetalMovement.objects.update(created_at=cls.timestamp)
 
         goods_movement = GoodsMovement.objects.create(
             type=GoodsMovement.Type.WRITE_OFF, nomenclature=cls.goods, warehouse=cls.old_warehouse,
-            quantity=3, user_ref='Кладовщик', order=cls.order, comment='В работу',
+            quantity=3, user_ref=cls.employee, order=cls.order, comment='В работу',
         )
         GoodsMovement.objects.filter(pk=goods_movement.pk).update(created_at=cls.timestamp + timedelta(days=1))
 
@@ -67,7 +70,7 @@ class MovementJournalTest(TestCase):
         GoodsPiece.objects.create(nomenclature=gloves, warehouse=self.warehouse, quantity=2)
         GoodsMovement.objects.create(
             type=GoodsMovement.Type.RECEIPT, nomenclature=gloves, warehouse=self.warehouse,
-            quantity=2, user_ref='Кладовщик',
+            quantity=2, user_ref=self.employee,
         )
         for route in ('goods_stock_table', 'movements_table'):
             response = self.client.get(reverse(f'warehouse:{route}'), {'query': 'Перчатки'})
@@ -103,7 +106,7 @@ class MovementJournalTest(TestCase):
         GoodsMovement.objects.bulk_create([
             GoodsMovement(
                 type=GoodsMovement.Type.RECEIPT, nomenclature=self.goods, warehouse=self.warehouse,
-                quantity=1, user_ref='Кладовщик',
+                quantity=1, user_ref=self.employee,
             )
             for _ in range(51)
         ])
@@ -130,7 +133,7 @@ class MovementJournalTest(TestCase):
         response = self.client.get(url, {
             'category': 'goods', 'kind': self.pipe.kind_id, 'material_type': self.pipe.type_id,
             'mark': self.pipe.mark_id, 'length_from': 5900, 'length_to': 6000,
-            'employee': 'Кладовщик', 'status': 'active',
+            'employee': self.employee.pk, 'status': 'active',
         })
         self.assertContains(response, 'Параметры металла')
         self.assertContains(response, reverse('warehouse:metal_movements_table'))
@@ -149,10 +152,10 @@ class MovementJournalTest(TestCase):
         sheet = MetalNomenclature.objects.create(
             kind=MetalKind.objects.get(name='Лист'), type=self.pipe.type, mark=self.pipe.mark, thickness_mm=2,
         )
-        session = InventorySession.objects.create(warehouse=self.warehouse, responsible='Кладовщик', status='closed')
+        session = InventorySession.objects.create(warehouse=self.warehouse, responsible=self.employee, status='closed')
         difference = MetalMovement.objects.create(
             type=MetalMovement.Type.INVENTORY_SURPLUS, inventory_session=session, nomenclature=sheet,
-            warehouse=self.warehouse, length_mm=1, width_mm=1500, height_mm=3000, user_ref='Кладовщик',
+            warehouse=self.warehouse, length_mm=1, width_mm=1500, height_mm=3000, user_ref=self.employee,
         )
         response = self.client.get(url, {'width_mm': 1500, 'height_mm': 3000, 'source': 'inventory'})
         row, = response.context['page']
@@ -166,7 +169,7 @@ class MovementJournalTest(TestCase):
         cable = GoodsNomenclature.objects.create(kind=GoodsKind.objects.get(name='Шланг'), name='Шланг тестовый')
         issued = GoodsMovement.objects.create(
             type=GoodsMovement.Type.ISSUE, nomenclature=cable, warehouse=self.warehouse,
-            length_mm=1500, user_ref='Кладовщик', issued_to='Монтажник',
+            length_mm=1500, user_ref=self.employee, issued_to='Монтажник',
         )
         url = reverse('warehouse:goods_movements')
         response = self.client.get(url, {
@@ -193,7 +196,7 @@ class MovementJournalTest(TestCase):
         for nomenclature, size in ((profile, '40x40x3'), (tube, '53x1,5')):
             MetalMovement.objects.create(
                 type=MetalMovement.Type.RECEIPT, nomenclature=nomenclature, warehouse=self.warehouse,
-                length_mm=6000, user_ref='Кладовщик',
+                length_mm=6000, user_ref=self.employee,
             )
             response = self.client.get(reverse('warehouse:metal_movements_table'), {'query': size})
             self.assertContains(response, f'<span class="wh-cell-main">{size}</span>', html=True)

@@ -3,10 +3,13 @@ from django.urls import reverse
 
 from warehouse.models import MaterialMark, MaterialType, MetalKind, MetalNomenclature, MetalPiece, Warehouse
 
+from . import WarehouseAccountMixin
 
-class MetalStockTest(TestCase):
+
+class MetalStockTest(WarehouseAccountMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         pipe_kind, _ = MetalKind.objects.get_or_create(name='Труба')
         sheet_kind, _ = MetalKind.objects.get_or_create(name='Лист')
         material = MaterialType.objects.create(name='Сталь для проверки остатков')
@@ -54,6 +57,19 @@ class MetalStockTest(TestCase):
         self.assertIsNone(sheet['length_mm'])
         self.assertIsNone(sheet['total_length_mm'])
 
+    def test_sort_length_both_directions_with_missing_lengths_last(self):
+        url = reverse('warehouse:metal_stock')
+        descending = self.client.get(url, {'sort': 'length', 'direction': 'desc'})
+        self.assertContains(descending, 'aria-sort="descending"')
+        self.assertEqual(
+            [row['length_mm'] for row in descending.context['rows']], [6000, 2000, 1250, 500, None],
+        )
+        ascending = self.client.get(reverse('warehouse:metal_stock_table'), {'sort': 'length', 'direction': 'asc'})
+        self.assertContains(ascending, 'aria-sort="ascending"')
+        self.assertEqual(
+            [row['length_mm'] for row in ascending.context['rows']], [500, 1250, 2000, 6000, None],
+        )
+
     def test_partial_filters_and_counts_only_selected_warehouse_stock(self):
         response = self.client.get(reverse('warehouse:metal_stock_table'), {
             'kind': self.pipe.kind_id,
@@ -85,8 +101,21 @@ class MetalStockTest(TestCase):
         self.assertEqual((row['length_mm'], row['count']), (6000, 1))
 
         write_off = self.client.post(reverse('warehouse:api:write_off_create'), {
-            'piece_id': received.json()['piece']['id'], 'cut_length_mm': 2000, 'user_ref': 'Кладовщик',
+            'piece_id': received.json()['piece']['id'], 'cut_length_mm': 2000,
         }, content_type='application/json')
         self.assertEqual(write_off.status_code, 201, write_off.content)
         row, = self.client.get(stock_url, filters).context['rows']
         self.assertEqual((row['length_mm'], row['count']), (4000, 1))
+    def test_warehouse_login_returns_to_requested_page(self):
+        self.client.logout()
+        self.employee.set_password('warehouse-test-password')
+        self.employee.save(update_fields=['password'])
+        stock_url = reverse('warehouse:metal_stock')
+        login_url = reverse('login')
+        response = self.client.get(stock_url, follow=True)
+        self.assertRedirects(response, f'{login_url}?next={stock_url}')
+        self.assertContains(response, 'Вход в ERP')
+        response = self.client.post(login_url, {
+            'username': self.employee.username, 'password': 'warehouse-test-password', 'next': stock_url,
+        })
+        self.assertRedirects(response, stock_url)
