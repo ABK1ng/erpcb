@@ -1,0 +1,29 @@
+<div class="modal fade" id="equipment-reference-modal" tabindex="-1" aria-labelledby="equipment-reference-title" data-equipment-modal data-reopen data-return-url="{{ references_url }}">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="post" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="equipment-reference-title">{{ modal.title }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                {% if modal.form %}
+                    {% if modal.item.code %}<p class="small text-body-secondary">Код {{ modal.item.code }}</p>{% endif %}
+                    {% include "equipment/_form_fields.html" with form=modal.form %}
+                {% else %}
+                    <p class="fw-semibold text-break">{{ modal.item.name }}</p>
+                    {% if modal.action == 'archive' %}
+                    <p class="text-body-secondary mb-0">Запись останется в существующих шаблонах и исчезнет из списка для новых назначений.</p>
+                    {% else %}
+                    <p class="text-body-secondary mb-0">Запись снова будет доступна для новых назначений.</p>
+                    {% endif %}
+                    {% if modal.error %}<p class="text-danger" role="alert">{{ modal.error }}</p>{% endif %}
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <a href="{{ references_url }}" class="btn btn-outline-secondary">Отмена</a>
+                <button type="submit" class="btn btn-primary">{% if modal.form %}Сохранить{% elif modal.action == 'archive' %}В архив{% else %}Восстановить{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>

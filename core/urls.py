@@ -28,4 +28,5 @@ urlpatterns = [
     path('', TemplateView.as_view(template_name='dashboard.html'), name='dashboard'),
     path('chats/', include('project_chats.urls')),
     path('warehouse/', include('warehouse.urls')),
+    path('equipment/', include('equipment.urls')),
 ]

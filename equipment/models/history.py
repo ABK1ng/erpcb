@@ -11,6 +11,7 @@ class EquipmentChangeLog(models.Model):
         'EquipmentVersion', verbose_name='версия', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='change_log',
     )
+    version_number = models.CharField('номер версии на момент действия', max_length=32, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='сотрудник', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='equipment_changes',

@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 
 from ..permissions import EQUIPMENT_PERMISSIONS
 
@@ -92,6 +94,11 @@ class EquipmentVersion(models.Model):
         on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_equipment_versions',
     )
     return_reason = models.TextField('причина возврата на доработку', blank=True)
+    returned_at = models.DateTimeField('возвращена на доработку', null=True, blank=True)
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='вернул на доработку',
+        on_delete=models.SET_NULL, null=True, blank=True, related_name='returned_equipment_versions',
+    )
     archived_at = models.DateTimeField('архивирована', null=True, blank=True)
     archived_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='архивировал',
@@ -100,6 +107,7 @@ class EquipmentVersion(models.Model):
     revision = models.PositiveIntegerField('ревизия', default=1, validators=[MinValueValidator(1)])
     equipment_name_snapshot = models.CharField('наименование при утверждении', max_length=150, blank=True)
     category_name_snapshot = models.CharField('категория при утверждении', max_length=150, blank=True)
+    excel_import_exclusions = models.JSONField('исключённые строки импорта Excel', default=list, blank=True)
 
     class Meta:
         ordering = ('-created_at', '-pk')
@@ -121,3 +129,13 @@ class EquipmentVersion(models.Model):
 
     def __str__(self):
         return f'{self.equipment_name_snapshot or self.equipment.name} · {self.number}'
+
+
+@receiver(pre_delete, sender=EquipmentVersion)
+def protect_published_version(sender, instance, using, **kwargs):
+    status = (
+        sender.objects.using(using).select_for_update().filter(pk=instance.pk)
+        .values_list('status', flat=True).first()
+    )
+    if status is not None and status != sender.Status.DRAFT:
+        raise models.ProtectedError('Физически удалить можно только черновик оборудования.', [instance])

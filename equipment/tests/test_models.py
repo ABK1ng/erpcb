@@ -24,7 +24,9 @@ from equipment.models import (
     ProductionOperation,
     PurchasedComponent,
 )
-from equipment.permissions import EQUIPMENT_PERMISSIONS, MANAGE_REFERENCES, VIEW_HISTORY, VIEW_TEMPLATES
+from equipment.permissions import DESIGNER, EQUIPMENT_PERMISSIONS, PRODUCTION_HEAD, VIEW_HISTORY, VIEW_TEMPLATES
+
+from .access_fixtures import create_position
 
 
 class EquipmentModelTests(TestCase):
@@ -357,7 +359,9 @@ class EquipmentAdminTests(TestCase):
         users = get_user_model().objects
         cls.admin = users.create_superuser(username='root', password='test-password')
         cls.staff = users.create_user(username='staff', is_staff=True)
-        Employment.objects.create(user=cls.staff, hire_date=date(2025, 1, 1))
+        cls.employment = Employment.objects.create(user=cls.staff, hire_date=date(2025, 1, 1))
+        cls.head = create_position(PRODUCTION_HEAD)
+        cls.designer = create_position(DESIGNER, parent=cls.head)
         cls.category = EquipmentCategory.objects.create(name='Станки')
         cls.equipment = Equipment.objects.create(name='Модель А', category=cls.category, created_by=cls.admin)
         cls.approved = EquipmentVersion.objects.create(
@@ -396,22 +400,28 @@ class EquipmentAdminTests(TestCase):
     def test_custom_permissions_exist_and_history_uses_separate_permission(self):
         permissions = Permission.objects.filter(content_type__app_label='equipment')
         self.assertCountEqual(permissions.values_list('codename', flat=True), dict(EQUIPMENT_PERMISSIONS))
-        self.assertFalse(permissions.filter(group__isnull=False).exists())
         self.staff.user_permissions.add(permissions.get(codename=VIEW_TEMPLATES))
         self.client.force_login(self.staff)
-        self.assertEqual(self.client.get(reverse('admin:equipment_equipment_changelist')).status_code, 200)
+        listing = reverse('admin:equipment_equipment_changelist')
+        self.assertEqual(self.client.get(listing).status_code, 403)
         history_url = reverse('admin:equipment_equipmentchangelog_changelist')
         self.assertEqual(self.client.get(history_url).status_code, 403)
+        self.employment.positions.add(self.designer)
+        self.designer.group.permissions.remove(permissions.get(codename=VIEW_HISTORY))
         self.staff.user_permissions.add(permissions.get(codename=VIEW_HISTORY))
+        self.assertEqual(self.client.get(listing).status_code, 200)
+        self.assertEqual(self.client.get(history_url).status_code, 403)
+        self.designer.group.permissions.add(permissions.get(codename=VIEW_HISTORY))
         self.assertEqual(self.client.get(history_url).status_code, 200)
 
     def test_reference_manager_can_add_and_edit_areas_but_cannot_change_code_or_delete(self):
-        self.staff.user_permissions.add(Permission.objects.get(
-            content_type__app_label='equipment', codename=MANAGE_REFERENCES,
-        ))
         self.client.force_login(self.staff)
         add_url = reverse('admin:equipment_productionarea_add')
         values = {'name': 'Контроль', 'code': 'inspection', 'display_order': 120, 'is_active': 'on', '_save': 1}
+        self.employment.positions.add(self.designer)
+        self.assertEqual(self.client.post(add_url, values).status_code, 403)
+        self.assertFalse(ProductionArea.objects.filter(code='inspection').exists())
+        self.employment.positions.set([self.head])
         self.assertRedirects(
             self.client.post(add_url, values), reverse('admin:equipment_productionarea_changelist'),
         )
@@ -422,3 +432,8 @@ class EquipmentAdminTests(TestCase):
         self.assertEqual((area.name, area.code), ('ОТК', 'inspection'))
         delete_url = reverse('admin:equipment_productionarea_delete', args=[area.pk])
         self.assertEqual(self.client.post(delete_url, {'post': 'yes'}).status_code, 403)
+        self.employment.termination_date = date(2025, 2, 1)
+        self.employment.save()
+        self.assertEqual(self.client.post(change_url, values | {'name': 'После увольнения'}).status_code, 302)
+        area.refresh_from_db()
+        self.assertEqual(area.name, 'ОТК')

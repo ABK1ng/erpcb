@@ -43,6 +43,7 @@ class AssemblyUnit(models.Model):
     quantity = ItemQuantityField('количество', default=1)
     description = models.TextField('описание', blank=True)
     notes = models.TextField('примечания', blank=True)
+    excel_source = models.JSONField('исходная строка Excel', default=dict, blank=True)
     display_order = models.PositiveIntegerField('порядок отображения', default=0)
     created_at = models.DateTimeField('создан', auto_now_add=True)
     updated_at = models.DateTimeField('изменён', auto_now=True)
@@ -112,6 +113,7 @@ class Part(models.Model):
     material_snapshot = models.JSONField('исходный материал при утверждении', default=dict, blank=True)
     description = models.TextField('описание', blank=True)
     notes = models.TextField('примечания', blank=True)
+    excel_source = models.JSONField('исходная строка Excel', default=dict, blank=True)
     display_order = models.PositiveIntegerField('порядок отображения', default=0)
     created_at = models.DateTimeField('создана', auto_now_add=True)
     updated_at = models.DateTimeField('изменена', auto_now=True)
@@ -167,12 +169,13 @@ class PurchasedComponent(models.Model):
     )
     goods_nomenclature = models.ForeignKey(
         'warehouse.GoodsNomenclature', verbose_name='номенклатура товара', on_delete=models.PROTECT,
-        related_name='equipment_purchased_components',
+        null=True, blank=True, related_name='equipment_purchased_components',
     )
     quantity = models.DecimalField('количество', max_digits=12, decimal_places=3)
-    unit = models.CharField('единица количества', max_length=10, choices=GoodsKind.Unit.choices)
+    unit = models.CharField('единица количества', max_length=10, choices=GoodsKind.Unit.choices, blank=True)
     nomenclature_snapshot = models.JSONField('номенклатура при утверждении', default=dict, blank=True)
     notes = models.TextField('примечание', blank=True)
+    excel_source = models.JSONField('исходная строка Excel', default=dict, blank=True)
     display_order = models.PositiveIntegerField('порядок отображения', default=0)
 
     class Meta:
@@ -186,13 +189,23 @@ class PurchasedComponent(models.Model):
                 condition=(
                     models.Q(unit__in=(GoodsKind.Unit.M, GoodsKind.Unit.KG))
                     | models.Q(unit=GoodsKind.Unit.PCS, quantity=Floor('quantity'))
+                    | models.Q(goods_nomenclature__isnull=True, unit='')
                 ),
                 name='equipment_purchase_valid_unit_count',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(goods_nomenclature__isnull=False) | models.Q(excel_source__has_key='name'),
+                name='equipment_purchase_has_source',
             ),
         ]
 
     def __str__(self):
-        return self.nomenclature_snapshot.get('name') or str(self.goods_nomenclature)
+        snapshot_name = self.nomenclature_snapshot.get('name')
+        if snapshot_name:
+            return snapshot_name
+        if self.goods_nomenclature_id is not None:
+            return str(self.goods_nomenclature)
+        return self.excel_source.get('name') or 'Неподвязанное комплектующее'
 
     def clean(self):
         super().clean()
@@ -207,5 +220,9 @@ class PurchasedComponent(models.Model):
             nomenclature = None  # Существование внешнего ключа проверяет full_clean().
         if nomenclature is not None and self.unit != nomenclature.unit:
             errors['unit'] = 'Единица комплектующего должна совпадать со складской единицей товара.'
+        if self.goods_nomenclature_id is None and not (
+            isinstance(self.excel_source, dict) and str(self.excel_source.get('name') or '').strip()
+        ):
+            errors['excel_source'] = 'Укажите исходное наименование неподвязанного комплектующего.'
         if errors:
             raise ValidationError(errors)

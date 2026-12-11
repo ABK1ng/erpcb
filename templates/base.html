@@ -1,4 +1,4 @@
-{% load static nav chat_unread %}
+{% load static nav chat_unread equipment_nav %}
 <!DOCTYPE html>
 <html lang="ru" data-bs-theme="light">
 <head>
@@ -41,6 +41,13 @@
                 <i class="ti ti-layout-dashboard nav-icon"></i>
                 <span class="nav-label">Главная</span>
             </a>
+            {% equipment_catalog_visible as show_equipment %}
+            {% if show_equipment %}
+            <a class="nav-link{% if request.resolver_match.namespace == 'equipment' %} active{% endif %}" href="{% url 'equipment:catalog' %}" title="Шаблоны оборудования"{% if request.resolver_match.namespace == 'equipment' %} aria-current="true"{% endif %}>
+                <i class="ti ti-settings nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Шаблоны оборудования</span>
+            </a>
+            {% endif %}
         </div>
 
         {% if warehouse_access.capabilities %}
@@ -76,6 +83,14 @@
             {% endif %}
         </div>
         {% endif %}
+
+        <div class="nav-section" data-color="green">
+            <div class="sidebar-section-label">Заказы</div>
+            <span class="nav-link opacity-50" aria-disabled="true" title="Список заказов пока недоступен">
+                <i class="ti ti-clipboard-list nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Список заказов</span>
+            </span>
+        </div>
 
     </nav>
 

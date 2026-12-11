@@ -1,0 +1,1 @@
+<span class="badge rounded-pill {% if version.status == 'approved' %}bg-success-subtle text-success-emphasis{% elif version.status == 'pending' %}bg-warning-subtle text-warning-emphasis{% elif version.status == 'draft' %}bg-info-subtle text-info-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">{{ version.get_status_display }}</span>

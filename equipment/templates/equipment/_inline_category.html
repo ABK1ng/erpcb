@@ -1,0 +1,9 @@
+<fieldset id="equipment-category-panel" class="border rounded p-3 mt-2 bg-body-tertiary" hidden>
+    <legend class="h6 mb-2">Новая категория</legend>
+    <label class="form-label small mb-1" for="inline-category-name">Наименование</label>
+    <input form="equipment-inline-category" name="name" id="inline-category-name" class="form-control form-control-sm mb-2" required maxlength="150">
+    <label class="form-label small mb-1" for="inline-category-description">Описание</label>
+    <textarea form="equipment-inline-category" name="description" id="inline-category-description" class="form-control form-control-sm mb-2" rows="2"></textarea>
+    <p id="equipment-category-error" class="small text-danger mb-2" role="alert" hidden></p>
+    <button form="equipment-inline-category" type="submit" class="btn btn-primary btn-sm">Сохранить категорию</button>
+</fieldset>

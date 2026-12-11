@@ -1,0 +1,33 @@
+<article class="card equipment-card" data-equipment-id="{{ item.pk }}">
+    <div class="card-body d-flex flex-column">
+        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+            <span class="equipment-icon"><i class="ti ti-settings" aria-hidden="true"></i></span>
+            {% if item.display_version %}{% include "equipment/_status.html" with version=item.display_version only %}{% endif %}
+        </div>
+        <p class="small text-body-secondary mb-1">{{ item.category }}</p>
+        <h3 class="h6 fw-bold mb-3">{{ item.name }}</h3>
+        <dl class="equipment-card-meta small mb-3">
+            {% if item.display_version %}
+            <dt>Версия</dt><dd>{{ item.display_version.number }}</dd>
+            {% endif %}
+            <dt>Ответственный</dt><dd>{{ item.responsible_designer|default_if_none:"Не назначен" }}</dd>
+            <dt>Изменено</dt><dd><time datetime="{{ item.last_changed|date:'c' }}">{{ item.last_changed|date:'d.m.Y H:i' }}</time></dd>
+        </dl>
+        {% if item.other_approved_version or item.other_drafts or item.other_pending %}
+        <div class="equipment-card-versions small d-flex flex-wrap gap-2 mb-3">
+            {% if item.other_approved_version %}
+            <a href="{% url 'equipment:version_detail' item.pk item.other_approved_version.pk %}" class="badge bg-body-tertiary text-body border">Действующая версия {{ item.other_approved_version.number }}</a>
+            {% endif %}
+            {% if item.other_drafts %}<span class="badge bg-body-tertiary text-body border">Другие черновики: {{ item.other_drafts }}</span>{% endif %}
+            {% if item.other_pending %}<span class="badge bg-body-tertiary text-body border">На согласовании: {{ item.other_pending }}</span>{% endif %}
+        </div>
+        {% endif %}
+        <div class="mt-auto">
+            {% if item.display_version %}
+            <a href="{% url 'equipment:version_detail' item.pk item.display_version.pk %}" class="equipment-open fw-semibold" aria-label="Открыть {{ item.name }}, версия {{ item.display_version.number }}">
+                Открыть <i class="ti ti-arrow-right" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</article>

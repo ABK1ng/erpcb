@@ -1,0 +1,127 @@
+.equipment-catalog {
+    container-type: inline-size;
+}
+
+.equipment-results-feedback {
+    min-height: 1.3em;
+}
+
+.equipment-grid,
+.equipment-stats,
+.equipment-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+.equipment-stats {
+    gap: .75rem;
+}
+
+.equipment-stat {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: .75rem;
+    padding: .875rem;
+}
+
+.equipment-stat strong {
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.equipment-icon {
+    display: inline-grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: .65rem;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 1.25rem;
+}
+
+.equipment-card {
+    box-shadow: var(--shadow-xs);
+    overflow-wrap: anywhere;
+}
+
+.equipment-card .badge {
+    white-space: normal;
+}
+
+.equipment-card-meta {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .375rem .75rem;
+}
+
+.equipment-card-meta dt {
+    color: var(--bs-secondary-color);
+    font-weight: 500;
+}
+
+.equipment-card-meta dd {
+    margin: 0;
+}
+
+.equipment-open {
+    color: var(--green);
+    text-underline-offset: .2em;
+}
+
+.equipment-catalog .errorlist,
+#equipment-create .errorlist {
+    color: var(--bs-danger-text-emphasis);
+    font-size: .875rem;
+    padding-inline-start: 1.1rem;
+    margin: .375rem 0 0;
+}
+
+@container (min-width: 300px) and (max-width: 479px) {
+    .equipment-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .equipment-stat {
+        gap: .5rem;
+        padding: .625rem;
+        overflow-wrap: anywhere;
+    }
+
+    .equipment-stat .equipment-icon {
+        width: 2rem;
+        height: 2rem;
+    }
+}
+
+@container (min-width: 480px) {
+    .equipment-grid,
+    .equipment-stats,
+    .equipment-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (min-width: 740px) {
+    .equipment-grid,
+    .equipment-filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .equipment-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@container (min-width: 1020px) {
+    .equipment-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .equipment-filters {
+        grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
+    }
+}
