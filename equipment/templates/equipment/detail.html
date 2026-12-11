@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ equipment.name }} — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+<li class="breadcrumb-item active text-break" aria-current="page">{{ equipment.name }}</li>
+{% endblock %}
+
+{% block page_header %}
+<header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div class="text-break">
+        <p class="small text-body-secondary mb-1">{{ equipment.category }}</p>
+        <h1 class="h3 fw-bold mb-2">{{ equipment.name }}</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="fw-semibold">Версия {{ version.number }}</span>
+            {% include "equipment/_status.html" with version=version only %}
+        </div>
+    </div>
+    <a href="{% url 'equipment:catalog' %}" class="btn btn-outline-secondary"><i class="ti ti-arrow-left" aria-hidden="true"></i> В каталог</a>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <section class="card h-100">
+            <div class="card-body p-4 text-break">
+                <h2 class="h5 mb-3">Описание</h2>
+                {% if version.description %}<div>{{ version.description|linebreaks }}</div>
+                {% else %}<p class="text-body-secondary mb-0">Описание не добавлено.</p>{% endif %}
+                {% if version.notes %}
+                <h3 class="h6 mt-4">Примечания</h3>
+                <div>{{ version.notes|linebreaks }}</div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-lg-5">
+        <section class="card h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Сведения о версии</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-sm-6">Ответственный конструктор</dt><dd class="col-sm-6 text-break">{{ equipment.responsible_designer|default_if_none:"Не назначен" }}</dd>
+                    <dt class="col-sm-6">Дата создания</dt><dd class="col-sm-6"><time datetime="{{ version.created_at|date:'c' }}">{{ version.created_at|date:'d.m.Y H:i' }}</time></dd>
+                    <dt class="col-sm-6">Последнее изменение</dt><dd class="col-sm-6"><time datetime="{{ version.updated_at|date:'c' }}">{{ version.updated_at|date:'d.m.Y H:i' }}</time></dd>
+                </dl>
+                {% if designer_form %}
+                <button type="button" class="btn btn-outline-secondary btn-sm mt-3" data-bs-toggle="modal" data-bs-target="#equipment-designer">Назначить ответственного</button>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% if designer_form %}
+<div class="modal fade" id="equipment-designer" tabindex="-1" aria-labelledby="equipment-designer-title" data-equipment-modal{% if designer_form.errors %} data-reopen{% endif %}>
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="{% url 'equipment:assign_designer' equipment.pk %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="equipment-designer-title">Назначить ответственного</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">{% include "equipment/_form_fields.html" with form=designer_form %}</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if designer_form %}<script src="{% static 'equipment/modals.js' %}" defer></script>{% endif %}
+{% endblock %}

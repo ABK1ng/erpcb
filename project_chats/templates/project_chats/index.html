@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Чаты проекта — APS ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'project_chats/chats.css' %}?v=7">
+{% endblock %}
+
+{% block body_attributes %}{% if message_form %} class="chat-conversation"{% endif %}{% endblock %}
+
+{% block breadcrumb_items %}
+{% if chat or chat_form %}
+    <li class="breadcrumb-item"><a href="{% url 'project_chats:index' %}">Чаты проекта</a></li>
+    <li class="breadcrumb-item active text-break" aria-current="page">{% if chat_form %}Новый чат{% else %}{{ chat.title }}{% endif %}</li>
+{% else %}
+    <li class="breadcrumb-item active" aria-current="page">Чаты проекта</li>
+{% endif %}
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <h1 class="page-title">Чаты проекта</h1>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="project-chats{% if chat or chat_form %} project-chats-open{% endif %}">
+    <aside class="chat-sidebar" aria-label="Список чатов">
+        <div class="chat-sidebar-header">
+            <h2>Чаты</h2>
+            <a class="btn btn-primary btn-sm" href="{% url 'project_chats:create' %}">
+                <span aria-hidden="true">+</span> Новый чат
+            </a>
+        </div>
+        <div class="chat-list">
+            {% for item, unread, remaining in chats %}
+                <a class="chat-list-link" href="{% url 'project_chats:detail' item.pk %}"{% if item.pk == chat.pk %} aria-current="true"{% endif %}>
+                    <span class="chat-list-icon" aria-hidden="true"><span class="chat-bubble-icon"></span></span>
+                    <span class="chat-list-info">
+                        <span class="chat-list-name" title="{{ item.title }}">{{ item.title }}</span>
+                        <span class="chat-list-members">
+                            <span class="visually-hidden">Участники: </span>
+                            {% for member in item.preview_members %}
+                                <span class="chat-list-member" title="{{ member }}">{{ member }}</span>
+                            {% endfor %}
+                            {% if remaining %}
+                                <span class="chat-list-member chat-list-more"><span class="visually-hidden">Ещё </span>+{{ remaining }}</span>
+                            {% endif %}
+                        </span>
+                    </span>
+                    <span class="chat-list-unread" data-chat-unread="{{ item.pk }}"{% if not unread %} hidden{% endif %}>
+                        <span class="visually-hidden">Непрочитанных сообщений: </span><span data-chat-count>{{ unread }}</span>
+                    </span>
+                    <span class="chat-list-arrow" aria-hidden="true"></span>
+                </a>
+            {% empty %}
+                <p class="chat-list-empty">У вас пока нет чатов.</p>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <section class="chat-panel{% if not chat and not chat_form and chats %} chat-panel-placeholder{% endif %}" aria-labelledby="chat-panel-title">
+        {% if chat or chat_form %}
+            <a class="btn btn-outline-secondary btn-sm chat-back" href="{% url 'project_chats:index' %}">
+                <span aria-hidden="true">←</span> Все чаты
+            </a>
+        {% endif %}
+        {% if chat_form %}
+            <header class="chat-panel-header"><h2 id="chat-panel-title">Новый чат</h2></header>
+            <form method="post" class="chat-settings">
+                {% csrf_token %}
+                {{ chat_form.non_field_errors }}
+                <div>
+                    {{ chat_form.title.label_tag }}
+                    {{ chat_form.title }}
+                    {{ chat_form.title.errors }}
+                </div>
+                {% include "project_chats/_member_fields.html" with field=chat_form.members legend="Участники" %}
+                <button type="submit" class="btn btn-primary">Создать чат</button>
+            </form>
+        {% elif show_members %}
+            <header class="chat-panel-header">
+                <h2 id="chat-panel-title">Участники чата</h2>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'project_chats:detail' chat.pk %}">К переписке</a>
+            </header>
+            <div class="chat-settings">
+                <ul class="chat-member-list">
+                    {% for member in member_list %}
+                        <li>
+                            <span class="chat-member-avatar" aria-hidden="true">
+                                {% if member.has_chat_avatar %}
+                                    <img src="{% url 'project_chats:member_avatar' chat.pk member.pk %}" alt="" loading="lazy">
+                                {% elif member.first_name or member.last_name %}
+                                    {{ member.first_name|first }}{{ member.last_name|first }}
+                                {% else %}
+                                    {{ member.username|first }}
+                                {% endif %}
+                            </span>
+                            <span>{{ member }}{% if member.pk == chat.creator_id %} <small class="text-body-secondary">· Создатель</small>{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if members_form %}
+                    <form method="post" class="chat-settings-form">
+                        {% csrf_token %}
+                        {{ members_form.non_field_errors }}
+                        {% include "project_chats/_member_fields.html" with field=members_form.members legend="Добавить участников" %}
+                        {% if members_form.members.field.queryset.exists %}
+                            <button type="submit" class="btn btn-primary">Добавить</button>
+                        {% endif %}
+                    </form>
+                {% endif %}
+            </div>
+        {% elif message_form %}
+            <header class="chat-panel-header">
+                <h2 id="chat-panel-title">{{ chat.title }}</h2>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'project_chats:members' chat.pk %}">
+                    Участники
+                </a>
+            </header>
+            <div class="chat-history" id="chat-history" tabindex="0" aria-label="История сообщений" data-feed-url="{% url 'project_chats:feed' chat.pk %}" data-read-url="{% url 'project_chats:read' chat.pk %}"{% if before is not None %} data-archive{% endif %}>
+                {% include "project_chats/_feed.html" %}
+            </div>
+            <form class="chat-composer" method="post" enctype="multipart/form-data" action="{% url 'project_chats:detail' chat.pk %}">
+                {% csrf_token %}
+                <div class="chat-send-errors" role="alert"></div>
+                {{ message_form.non_field_errors }}
+                <div>
+                    <label class="visually-hidden" for="{{ message_form.body.id_for_label }}">{{ message_form.body.label }}</label>
+                    {{ message_form.body }}
+                    {{ message_form.body.errors }}
+                </div>
+                <div class="chat-composer-actions">
+                    <div class="chat-upload">
+                        <label for="{{ message_form.files.id_for_label }}">{{ message_form.files.label }}</label>
+                        {{ message_form.files }}
+                        {{ message_form.files.errors }}
+                        <small id="chat-file-hint">До 5 файлов, до 10 МБ каждый</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        Отправить
+                    </button>
+                </div>
+            </form>
+        {% elif chats %}
+            <div class="chat-empty">
+                <span class="chat-empty-icon" aria-hidden="true"><span class="chat-bubble-icon"></span></span>
+                <h2 id="chat-panel-title">Выберите чат</h2>
+                <p>Нажмите на чат в списке, чтобы открыть переписку.</p>
+            </div>
+        {% else %}
+            <div class="chat-empty">
+                <span class="chat-empty-icon" aria-hidden="true"><span class="chat-bubble-icon"></span></span>
+                <h2 id="chat-panel-title">Начните обсуждение</h2>
+                <p>Создайте чат и пригласите коллег, чтобы обмениваться сообщениями и файлами.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+

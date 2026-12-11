@@ -1,10 +1,12 @@
-<section class="wh-card" data-color="blue" data-wh-table>
+<section class="wh-card" data-color="blue" data-wh-table
+         data-refresh-url="{% url 'warehouse:goods_movements_card_partial' %}"
+         data-refresh-event="warehouse:goods-movements-changed">
     <div class="wh-card-head">
         <div class="wh-card-title-wrap">
             <span class="wh-card-icon"><i class="ti ti-package"></i></span>
             <div>
                 <h3 class="wh-card-title">Товары</h3>
-                <p class="wh-card-sub">Движения товарной номенклатуры · <span data-count>0</span> записей</p>
+                <p class="wh-card-sub">Движения товарной номенклатуры · <span data-count>{{ goods_movements|length }}</span> записей</p>
             </div>
         </div>
 
@@ -30,8 +32,28 @@
                     <th class="col-user" scope="col">Сотрудник</th>
                 </tr>
             </thead>
-            <tbody data-rows id="goodsBody"></tbody>
-            <tbody data-empty hidden>
+            <tbody data-rows id="goodsBody">
+                {% for movement in goods_movements %}
+                <tr data-type="{% if movement.type == 'receipt' %}in{% else %}out{% endif %}">
+                    <td class="col-date"><span class="wh-cell-main">{{ movement.created_at|date:'d.n.Y' }}</span><span class="wh-cell-sub">{{ movement.created_at|date:'H:i' }}</span></td>
+                    <td class="col-op"><span class="wh-badge wh-badge--{% if movement.type == 'receipt' %}in{% else %}out{% endif %}">{{ movement.get_type_display }}</span></td>
+                    <td class="col-nom"><span class="wh-item-kind">
+                        {% include 'warehouse/includes/_item_kind_icon.html' with nomenclature=movement.nomenclature category='goods' only %}
+                        {{ movement.nomenclature.name_display }}
+                    </span></td>
+                    <td class="col-qty num">
+                        <span class="wh-qty wh-qty--{% if movement.type == 'receipt' %}in{% else %}out{% endif %}">
+                            {% if movement.type == 'receipt' %}+{% else %}−{% endif %}{% if movement.length_mm is not None %}{{ movement.length_mm }}{% else %}{{ movement.quantity|floatformat:'-3' }}{% endif %}
+                        </span>
+                        <span class="wh-unit">{% if movement.length_mm is not None %}мм{% else %}{{ movement.nomenclature.kind.get_unit_display }}{% endif %}</span>
+                    </td>
+                    <td class="col-warehouse">{{ movement.warehouse.name }}</td>
+                    <td class="col-order">{{ movement.order.number|default:'—' }}</td>
+                    <td class="col-user">{{ movement.user_ref }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tbody data-empty {% if goods_movements %}hidden{% endif %}>
                 <tr>
                     <td colspan="7">
                         <div class="wh-empty">
@@ -45,6 +67,6 @@
     </div>
 
     <div class="wh-card-foot">
-        <a href="{% url 'warehouse:movements' %}">Все движения <i class="ti ti-arrow-right"></i></a>
+        <a href="{% url 'warehouse:goods_movements' %}">Все движения <i class="ti ti-arrow-right"></i></a>
     </div>
 </section>

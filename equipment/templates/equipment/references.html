@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Справочники оборудования — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+<li class="breadcrumb-item active" aria-current="page">Справочники</li>
+{% endblock %}
+
+{% block page_header %}
+<h1 class="h3 fw-bold mb-4">Справочники оборудования</h1>
+{% endblock %}
+
+{% block content %}
+<form method="get" action="{% url 'equipment:references' %}" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <label for="reference-activity" class="form-label mb-0">Активность</label>
+    <select name="activity" id="reference-activity" class="form-select w-auto">
+        <option value=""{% if not activity %} selected{% endif %}>Все записи</option>
+        <option value="active"{% if activity == 'active' %} selected{% endif %}>Действующие</option>
+        <option value="archived"{% if activity == 'archived' %} selected{% endif %}>Архивные</option>
+    </select>
+    <button type="submit" class="btn btn-outline-secondary">Применить</button>
+</form>
+<div class="row g-3">
+    {% for section in sections %}
+    <div class="col-12 col-xl-6">
+        {% include "equipment/_reference_list.html" %}
+    </div>
+    {% endfor %}
+</div>
+{% if modal %}{% include "equipment/_reference_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if modal %}<script src="{% static 'equipment/modals.js' %}" defer></script>{% endif %}
+{% endblock %}

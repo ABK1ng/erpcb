@@ -1,43 +1,54 @@
 """Сервис списания металла."""
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from warehouse.models import MetalPiece, MetalMovement
 
 from .metal_calc import mm_to_kg
+from .stock_lock import require_stock_available
 
 
 @transaction.atomic
 def write_off_piece(
     *,
     piece: MetalPiece,
-    remaining: dict,
-    user: str,
+    remaining: dict | None = None,
+    sheet_cut: tuple[int, int] | None = None,
+    user: AbstractBaseUser,
     order=None,
     comment: str = '',
 ) -> list[MetalMovement]:
     """Списать металл с куска.
 
-    Оператор вводит «что осталось». Система считает разницу и списывает.
+    При sheet_cut списывается прямоугольник из угла листа.
 
     remaining — dict с новыми размерами:
         * погонаж: {'length_mm': 4000}
         * лист:    {'width_mm': 2000, 'height_mm': 1500}
         * кг:      {'length_mm': 4000}   (вес пересчитается)
 
-    Возвращает список движений: обычно [write_off],
-    но может быть [write_off, waste], если остаток ушёл в отходы.
+    Возвращает движения списания и, при необходимости, отходов.
     """
     if not user:
         raise ValidationError('Не указан пользователь (user)')
 
-    # Перезагружаем, чтобы не было stale данных
-    piece = MetalPiece.objects.select_related(
+    require_stock_available(piece.warehouse_id)
+    piece = MetalPiece.objects.select_for_update(of=('self',)).select_related(
         'nomenclature__kind', 'nomenclature__mark'
-    ).get(pk=piece.pk)
+    ).filter(pk=piece.pk, warehouse_id=piece.warehouse_id).first()
+    if piece is None:
+        raise ValidationError('Остаток недоступен. Выберите другую позицию.')
 
     is_sheet = piece.nomenclature.kind.name == 'Лист'
     is_kg = piece.nomenclature.arrival_unit == 'kg'
+
+    if sheet_cut is not None:
+        if not is_sheet:
+            raise ValidationError('Размеры прямоугольника применимы только к листу')
+        return _write_off_sheet_cut(piece, sheet_cut, user, order, comment)
+    if remaining is None:
+        raise ValidationError('Укажите размеры остатка')
 
     movements = []
 
@@ -53,33 +64,20 @@ def write_off_piece(
         if new_w > piece.width_mm or new_h > piece.height_mm:
             raise ValidationError('Остаток больше исходного листа')
 
-        # Что отрезали — это разница площадей (в bounding box)
         if new_w == piece.width_mm and new_h == piece.height_mm:
             raise ValidationError('Остаток не изменился — списывать нечего')
 
-        # Считаем отрезанную площадь
-        old_area = piece.width_mm * piece.height_mm
-        new_area = new_w * new_h
-        cut_area = old_area - new_area
-
-        # Для движения листа пишем площадь-разницу как width/height
-        # bounding box отрезанной части. Упрощённо: считаем что отрезали
-        # прямоугольник area = cut_area. Для отчётов этого достаточно.
-        # Точные габариты отреза — не восстанавливаются однозначно.
-        movement_w = piece.width_mm - new_w
-        movement_h = piece.height_mm  # консервативно
-
-        # Если отрезали «по высоте» — ширина не изменилась
-        if new_w == piece.width_mm:
-            movement_w = piece.width_mm
-            movement_h = piece.height_mm - new_h
-
-        movement = _make_write_off(
-            piece=piece, user=user, order=order, comment=comment,
-            length_mm=1, width_mm=movement_w, height_mm=movement_h,
-            weight_kg=None,
+        # Разность площадей прямоугольников учитываем как две полосы без пересечения.
+        strips = (
+            ((piece.width_mm - new_w, piece.height_mm), (new_w, piece.height_mm - new_h))
+            if new_w and new_h else ((piece.width_mm, piece.height_mm),)
         )
-        movements.append(movement)
+        for width, height in strips:
+            if width and height:
+                movements.append(_make_write_off(
+                    piece=piece, user=user, order=order, comment=comment,
+                    length_mm=1, width_mm=width, height_mm=height,
+                ))
 
         piece.width_mm = new_w
         piece.height_mm = new_h
@@ -129,22 +127,54 @@ def write_off_piece(
 
         piece.length_mm = new_length
 
-    # Проверяем порог: если остаток меньше — в отходы
-    if piece.is_below_threshold:
-        # Если остаток пустой (0 по всем размерам) — просто удаляем,
-        # отдельное движение waste не нужно (нечего в отходы списывать)
-        is_empty = (
-            (is_sheet and (piece.width_mm == 0 or piece.height_mm == 0))
-            or (not is_sheet and piece.length_mm == 0)
-        )
-        if not is_empty:
-            waste_movement = _make_waste(piece, user, order, comment)
-            movements.append(waste_movement)
+    is_empty = (
+        (is_sheet and (piece.width_mm == 0 or piece.height_mm == 0))
+        or (not is_sheet and piece.length_mm == 0)
+    )
+    if is_empty:
+        piece.delete()
+    elif piece.is_below_threshold:
+        movements.append(_make_waste(piece, user, comment))
         piece.delete()
     else:
         piece.full_clean()
         piece.save()
 
+    return movements
+
+
+def _write_off_sheet_cut(piece, cut, user, order, comment):
+    width, height = cut
+    if not (0 < width <= piece.width_mm and 0 < height <= piece.height_mm):
+        raise ValidationError('Размеры отреза должны быть положительными и не больше размеров листа')
+
+    movements = [_make_write_off(
+        piece=piece, user=user, order=order, comment=comment,
+        length_mm=1, width_mm=width, height_mm=height,
+    )]
+    # Две непересекающиеся полосы образуют остаток после отреза из угла.
+    dimensions = ((piece.width_mm - width, piece.height_mm), (width, piece.height_mm - height))
+    kept_original = False
+    for rest_width, rest_height in dimensions:
+        if not rest_width or not rest_height:
+            continue
+        remainder = MetalPiece(
+            nomenclature=piece.nomenclature, warehouse=piece.warehouse,
+            storage_location=piece.storage_location, created_by=piece.created_by,
+            width_mm=rest_width, height_mm=rest_height,
+        )
+        if remainder.is_below_threshold:
+            movements.append(_make_waste(remainder, user, comment))
+        elif not kept_original:
+            piece.width_mm, piece.height_mm = rest_width, rest_height
+            piece.full_clean()
+            piece.save(update_fields=['width_mm', 'height_mm'])
+            kept_original = True
+        else:
+            remainder.full_clean()
+            remainder.save()
+    if not kept_original:
+        piece.delete()
     return movements
 
 
@@ -169,7 +199,7 @@ def _make_write_off(
     return m
 
 
-def _make_waste(piece, user, order, comment) -> MetalMovement:
+def _make_waste(piece, user, comment) -> MetalMovement:
     """Списать остаток в отходы (кусок стал короче порога)."""
     if piece.nomenclature.kind.name == 'Лист':
         length_mm = 1

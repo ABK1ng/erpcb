@@ -1,3 +1,6 @@
+import uuid
+
+from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
 
@@ -95,21 +98,30 @@ class MetalNomenclature(models.Model):
                 )
 
     @property
+    def size_display(self):
+        dimensions = {
+            'diameter_mm': self.diameter_mm, 'width_mm': self.width_mm,
+            'height_mm': self.height_mm, 'thickness_mm': self.thickness_mm,
+        }
+        sizes = []
+        for field in self.kind.geometry_fields or dimensions:
+            if (value := dimensions.get(field)) is not None:
+                number = format(value, 'f')
+                sizes.append(number.rstrip('0').rstrip('.').replace('.', ',') if '.' in number else number)
+        return 'x'.join(sizes)
+
+    @property
     def name_display(self):
         mark_name = self.mark.name
         kind = self.kind.name
         if kind == 'Лист':
-            return f'Лист {self.thickness_mm} мм {mark_name}'
+            return f'Лист {self.size_display} мм {mark_name}'
         if kind == 'Труба':
-            return f'Труба Ø{self.diameter_mm}×{self.thickness_mm} {mark_name}'
-        if kind == 'Профиль':
-            return f'Профиль {self.width_mm}×{self.height_mm}×{self.thickness_mm} {mark_name}'
+            return f'Труба Ø{self.size_display} {mark_name}'
         if kind == 'Круг':
-            return f'Круг Ø{self.diameter_mm} {mark_name}'
-        if kind == 'Квадрат':
-            return f'Квадрат {self.width_mm}×{self.height_mm} {mark_name}'
-        if kind == 'Шестигранник':
-            return f'Шестигранник {self.width_mm} {mark_name}'
+            return f'Круг Ø{self.size_display} {mark_name}'
+        if self.size_display:
+            return f'{kind} {self.size_display} {mark_name}'
         return f'{kind} {mark_name}'
 
     def __str__(self):
@@ -137,7 +149,10 @@ class MetalPiece(models.Model):
         max_digits=10, decimal_places=3, null=True, blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.CharField(max_length=150, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='created_metal_pieces', verbose_name='создал',
+    )
 
     class Meta:
         verbose_name = 'Кусок металла'
@@ -173,8 +188,6 @@ class MetalPiece(models.Model):
                     'Кусок можно разместить только на полке (не на стеллаже или секции)'
                 )
 
-        if self.warehouse.has_locations and self.storage_location is None:
-            raise ValidationError('Для этого склада локация обязательна')
         if not self.warehouse.has_locations and self.storage_location is not None:
             raise ValidationError('Для этого склада локация не применяется')
 
@@ -233,7 +246,17 @@ class MetalMovement(models.Model):
         InventorySession, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='metal_movements',
     )
-    user_ref = models.CharField(max_length=150)
+    user_ref = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='metal_movements', verbose_name='сотрудник',
+    )
+    batch_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Идентификатор партии (одна отправка формы приёмки). '
+                  'Движения, созданные одной формой, имеют одинаковый batch_id.',
+    )
     comment = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_reverted = models.BooleanField(default=False)
@@ -302,8 +325,9 @@ class MetalInventoryLine(models.Model):
         InventorySession, on_delete=models.CASCADE, related_name='metal_lines',
     )
     piece = models.ForeignKey(
-        MetalPiece, on_delete=models.PROTECT, related_name='inventory_lines',
+        MetalPiece, on_delete=models.PROTECT, related_name='inventory_lines', null=True, blank=True,
     )
+    piece_description = models.CharField(max_length=250, blank=True, editable=False)
     expected_length_mm = models.IntegerField(null=True, blank=True)
     expected_width_mm = models.IntegerField(null=True, blank=True)
     expected_height_mm = models.IntegerField(null=True, blank=True)
@@ -318,4 +342,5 @@ class MetalInventoryLine(models.Model):
         ordering = ['session', 'piece']
 
     def __str__(self):
-        return f'{self.piece.nomenclature.name_display} ({self.session})'
+        name = self.piece_description or (self.piece.nomenclature.name_display if self.piece else 'Кусок металла')
+        return f'{name} ({self.session})'

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
 
@@ -107,7 +108,10 @@ class GoodsPiece(models.Model):
     issued_to = models.CharField(max_length=150, null=True, blank=True)
     issued_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.CharField(max_length=150, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='created_goods_pieces', verbose_name='создал',
+    )
 
     class Meta:
         verbose_name = 'Единица товара'
@@ -145,8 +149,6 @@ class GoodsPiece(models.Model):
                     'Кусок можно разместить только на полке (не на стеллаже или секции)'
                 )
 
-        if self.warehouse.has_locations and self.storage_location is None:
-            raise ValidationError('Для этого склада локация обязательна')
         if not self.warehouse.has_locations and self.storage_location is not None:
             raise ValidationError('Для этого склада локация не применяется')
 
@@ -199,7 +201,10 @@ class GoodsMovement(models.Model):
         InventorySession, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='goods_movements',
     )
-    user_ref = models.CharField(max_length=150)
+    user_ref = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='goods_movements', verbose_name='сотрудник',
+    )
     comment = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_reverted = models.BooleanField(default=False)

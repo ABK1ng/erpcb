@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -227,21 +228,74 @@ class InventorySession(models.Model):
     class Status(models.TextChoices):
         OPEN = 'open', 'Открыта'
         CLOSED = 'closed', 'Закрыта'
+        CANCELLED = 'cancelled', 'Отменена'
 
     warehouse = models.ForeignKey(
         Warehouse, on_delete=models.PROTECT, related_name='inventory_sessions',
     )
     date = models.DateTimeField(auto_now_add=True)
-    responsible = models.CharField(max_length=150)
+    responsible = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='responsible_inventory_sessions', verbose_name='ответственный',
+    )
+    opened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='opened_inventory_sessions', verbose_name='открыл',
+    )
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.OPEN,
     )
     closed_at = models.DateTimeField(null=True, blank=True)
+    revision = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         verbose_name = 'Инвентаризация'
         verbose_name_plural = 'Инвентаризации'
         ordering = ['-date']
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(status='open') | models.Q(opened_by__isnull=False),
+                name='warehouse_open_inventory_has_author',
+            ),
+        ]
 
     def __str__(self):
         return f'Инв. {self.warehouse.name} от {self.date:%d.%m.%Y}'
+
+
+class WarehouseOperation(models.TextChoices):
+    VIEW_METAL = 'view_metal_stock', 'Просмотр остатков металла'
+    VIEW_GOODS = 'view_goods_stock', 'Просмотр остатков товаров'
+    JOURNAL_METAL = 'view_metal_journal', 'Просмотр журнала металла'
+    JOURNAL_GOODS = 'view_goods_journal', 'Просмотр журнала товаров'
+    RECEIVE_METAL = 'receive_metal', 'Приёмка металла'
+    RECEIVE_GOODS = 'receive_goods', 'Приёмка товаров'
+    WRITE_OFF_METAL = 'write_off_metal', 'Списание металла'
+    WRITE_OFF_GOODS = 'write_off_goods', 'Списание товаров'
+    INVENTORY = 'conduct_inventory', 'Проведение инвентаризации'
+
+
+class WarehouseAccess(models.Model):
+    position = models.ForeignKey('custom_user.Position', on_delete=models.CASCADE, verbose_name='должность')
+    warehouse = models.ForeignKey(
+        Warehouse, on_delete=models.CASCADE, null=True, blank=True, verbose_name='склад',
+        help_text='Пустое поле предоставляет доступ ко всем складам.',
+    )
+    operation = models.CharField(max_length=25, choices=WarehouseOperation, verbose_name='операция')
+
+    class Meta:
+        verbose_name = 'Доступ должности к складу'
+        verbose_name_plural = 'Доступы должностей к складам'
+        permissions = WarehouseOperation.choices
+        constraints = [
+            models.UniqueConstraint(
+                fields=['position', 'operation', 'warehouse'], name='warehouse_access_unique_scope',
+            ),
+            models.UniqueConstraint(
+                fields=['position', 'operation'], condition=models.Q(warehouse__isnull=True),
+                name='warehouse_access_unique_all',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.position} · {self.get_operation_display()} · {self.warehouse or "Все склады"}'

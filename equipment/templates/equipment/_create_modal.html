@@ -1,0 +1,38 @@
+<div class="modal fade" id="equipment-create" tabindex="-1" aria-labelledby="equipment-create-title" data-equipment-modal{% if create_form.errors %} data-reopen{% endif %}>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="post" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="equipment-create-title">Создать шаблон</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-body-secondary">Будет создан черновик версии 1.0.</p>
+                {% if create_form.non_field_errors %}<div role="alert">{{ create_form.non_field_errors }}</div>{% endif %}
+                {% for field in create_form %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+                    {% if field.name == 'category' and can_manage_references %}
+                    <div class="input-group">
+                        {{ field }}
+                        <button type="button" class="btn btn-outline-secondary" id="equipment-category-toggle" aria-label="Добавить категорию" title="Добавить категорию" aria-expanded="false" aria-controls="equipment-category-panel" hidden>
+                            <i class="ti ti-plus" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    {% include "equipment/_inline_category.html" %}
+                    {% else %}{{ field }}{% endif %}
+                    {{ field.errors }}
+                    {% if field.name == 'category' and not can_manage_references %}<div class="form-text">Если список пуст, попросите сотрудника с правом управления справочниками добавить категорию.</div>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-primary">Создать</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% if can_manage_references %}
+<form id="equipment-inline-category" method="post" action="{% url 'equipment:create_category' %}">{% csrf_token %}</form>
+{% endif %}

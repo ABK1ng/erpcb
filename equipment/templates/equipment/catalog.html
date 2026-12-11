@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Шаблоны оборудования — APS ERP{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'equipment/catalog.css' %}">{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Шаблоны оборудования</li>{% endblock %}
+
+{% block page_header %}
+<header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Шаблоны оборудования</h1>
+        <p class="text-body-secondary mb-0">Каталог моделей оборудования, действующих версий и черновиков.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_manage_references %}
+        <a href="{% url 'equipment:references' %}" class="btn btn-outline-secondary">
+            <i class="ti ti-books" aria-hidden="true"></i> Справочники
+        </a>
+        {% endif %}
+        {% if create_form %}
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#equipment-create">
+            <i class="ti ti-plus" aria-hidden="true"></i> Создать шаблон
+        </button>
+        {% endif %}
+    </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="equipment-catalog">
+    <section class="equipment-stats mb-4" aria-label="Показатели всего каталога">
+        <div class="card equipment-stat">
+            <span class="equipment-icon"><i class="ti ti-settings" aria-hidden="true"></i></span>
+            <div><p class="small text-body-secondary mb-0">Всего моделей</p><strong>{{ stats.models }}</strong></div>
+        </div>
+        <div class="card equipment-stat">
+            <span class="equipment-icon"><i class="ti ti-circle-check" aria-hidden="true"></i></span>
+            <div><p class="small text-body-secondary mb-0">Утверждённые версии</p><strong>{{ stats.approved }}</strong></div>
+        </div>
+        <div class="card equipment-stat">
+            <span class="equipment-icon"><i class="ti ti-pencil" aria-hidden="true"></i></span>
+            <div><p class="small text-body-secondary mb-0">Черновики</p><strong>{{ stats.drafts }}</strong></div>
+        </div>
+        <div class="card equipment-stat">
+            <span class="equipment-icon"><i class="ti ti-clock" aria-hidden="true"></i></span>
+            <div><p class="small text-body-secondary mb-0">Версии на согласовании</p><strong>{{ stats.pending }}</strong></div>
+        </div>
+    </section>
+
+    <form method="get" id="equipment-filters" action="{% url 'equipment:catalog' %}" data-results-url="{% url 'equipment:catalog_results' %}" class="card card-body mb-3" aria-label="Фильтры каталога">
+        <div class="equipment-filters">
+            {% for field in filters %}
+            <div class="equipment-filter">
+                <label for="{{ field.id_for_label }}" class="form-label small fw-semibold mb-1">{{ field.label }}</label>
+                {{ field }}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-search" aria-hidden="true"></i> Применить</button>
+            <a href="{% url 'equipment:catalog' %}" data-catalog-reset class="btn btn-outline-secondary btn-sm">Сбросить</a>
+        </div>
+    </form>
+
+    <div class="small mb-2 equipment-results-feedback" role="status">
+        <span id="equipment-results-loading" hidden><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Обновляем каталог…</span>
+        <span id="equipment-results-error" class="text-danger" hidden>Не удалось обновить каталог. Повторите действие или обновите страницу.</span>
+    </div>
+    <div id="equipment-results" aria-live="polite">
+        {% include "equipment/_catalog_results.html" %}
+    </div>
+</div>
+{% if create_form %}{% include "equipment/_create_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'equipment/catalog.js' %}" defer></script>
+{% if create_form %}<script src="{% static 'equipment/modals.js' %}" defer></script>{% endif %}
+{% endblock %}

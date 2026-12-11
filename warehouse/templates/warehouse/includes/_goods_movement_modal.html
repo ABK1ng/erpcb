@@ -1,0 +1,118 @@
+<div class="modal fade" id="goodsMovementModal" tabindex="-1" aria-labelledby="goodsMovementTitle">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="step active" data-goods-kinds>
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="goodsMovementTitle"></h5>
+            <div class="step-indicator mt-2">
+              <div class="step-dot active">1</div>
+              <div class="step-line"></div>
+              <div class="step-dot">2</div>
+              <span class="ms-2">Выберите вид товара</span>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-body-secondary" role="status" data-goods-catalog-status></p>
+          <div class="kind-grid" data-goods-kind-list></div>
+        </div>
+      </div>
+
+      <div class="step" data-goods-details>
+        <form id="goodsMovementForm" method="post" novalidate
+              data-catalog-url="{% url 'warehouse:api:goods_catalog' %}"
+              data-stock-url="{% url 'warehouse:api:goods_available_stock' %}"
+              data-locations-url="{% url 'warehouse:api:locations' %}"
+              data-orders-url="{% url 'warehouse:api:orders' %}"
+              data-receipt-url="{% url 'warehouse:api:goods_receipt' %}"
+              data-write-off-url="{% url 'warehouse:api:goods_write_off' %}">
+          {% csrf_token %}
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title"><span data-goods-action-title></span> <span class="kind-badge" data-goods-kind-title></span></h5>
+              <div class="step-indicator mt-2">
+                <div class="step-dot done"><i class="ti ti-check" aria-hidden="true"></i></div>
+                <div class="step-line"></div>
+                <div class="step-dot active">2</div>
+                <span class="ms-2">Заполните параметры</span>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+          </div>
+
+          <div class="modal-body">
+            <div class="kind-grid-compact" role="group" aria-label="Вид товара" data-goods-kind-switch></div>
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-tag" aria-hidden="true"></i>Номенклатура</div>
+              <label class="form-label" for="goodsNomenclature">Товар <span class="text-danger">*</span></label>
+              <select class="form-select" id="goodsNomenclature" name="nomenclature" required></select>
+            </div>
+
+            <fieldset class="form-card" data-goods-receipt hidden disabled>
+              <div class="form-card-title"><i class="ti ti-map-pin" aria-hidden="true"></i>Место хранения</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="goodsWarehouse">Склад <span class="text-danger">*</span></label>
+                  <select class="form-select" id="goodsWarehouse" name="warehouse" required></select>
+                </div>
+                <div class="col-md-6" data-goods-location hidden>
+                  <label class="form-label" for="goodsShelf">Полка (необязательно)</label>
+                  <select class="form-select" id="goodsShelf" name="storage_location" disabled></select>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="form-card" data-goods-write-off hidden>
+              <div class="form-card-title"><i class="ti ti-box" aria-hidden="true"></i>Остатки на складе</div>
+              <p class="text-body-secondary mb-0" role="status" data-goods-stock-status></p>
+              <div class="pieces-list" data-goods-stock-list hidden></div>
+            </div>
+
+            <div class="form-card">
+              <div class="form-card-title"><i class="ti ti-clipboard-list" aria-hidden="true"></i>Параметры операции</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="goodsAmount" data-goods-amount-label></label>
+                  <input class="form-control" id="goodsAmount" name="amount" type="number"
+                         aria-describedby="goodsAmountHint">
+                  <div class="field-hint" id="goodsAmountHint"></div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="goodsOperator" data-goods-operator-label></label>
+                  <input class="form-control" id="goodsOperator" value="{{ request.user }}" readonly>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="goodsOrder">Заказ / Проект</label>
+                  <select class="form-select" id="goodsOrder" name="order"></select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="goodsComment">Комментарий</label>
+                  <textarea class="form-control" id="goodsComment" name="comment" rows="2"></textarea>
+                </div>
+              </div>
+              <div class="receipt-summary" data-goods-summary>
+                <div class="receipt-summary-title"><i class="ti ti-clipboard-check" aria-hidden="true"></i><span data-goods-summary-title></span></div>
+                <div class="receipt-summary-grid">
+                  <div class="receipt-summary-item">
+                    <span class="receipt-summary-label">Операция</span>
+                    <span class="receipt-summary-value" data-goods-summary-amount></span>
+                  </div>
+                  <div class="receipt-summary-item">
+                    <span class="receipt-summary-label" data-goods-summary-destination-label></span>
+                    <span class="receipt-summary-value" data-goods-summary-destination></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-goods-back><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Назад</button>
+            <button type="submit" class="btn btn-primary" disabled></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

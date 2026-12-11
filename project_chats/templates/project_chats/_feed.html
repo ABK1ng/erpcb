@@ -1,0 +1,28 @@
+<div class="chat-feed" data-latest-id="{{ latest_id }}">
+    {% if older_before or before %}
+        <nav class="chat-history-nav" aria-label="Страницы переписки">
+            {% if older_before %}<a href="{% url 'project_chats:detail' chat.pk %}?before={{ older_before }}">Более ранние сообщения</a>{% endif %}
+            {% if before %}<a href="{% url 'project_chats:detail' chat.pk %}">К последним сообщениям</a>{% endif %}
+        </nav>
+    {% endif %}
+    <div class="chat-message-list" role="log" aria-label="Сообщения">
+        {% for message in chat_messages %}
+            <article class="chat-message{% if message.author_id == user.pk %} chat-message-own{% endif %}">
+                <header>
+                    <strong>{% if message.author %}{{ message.author }}{% else %}Удалённый пользователь{% endif %}</strong>
+                    <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"j M, H:i" }}</time>
+                </header>
+                {% if message.body %}<p>{{ message.body }}</p>{% endif %}
+                {% for attachment in message.attachments.all %}
+                    <a class="chat-attachment" href="{% url 'project_chats:download' attachment.pk %}">
+                        <span aria-hidden="true">↓</span>
+                        <span>{{ attachment.filename }}</span>
+                        <small>{{ attachment.size|filesizeformat }}</small>
+                    </a>
+                {% endfor %}
+            </article>
+        {% empty %}
+            <p class="chat-history-empty">{% if before %}Более ранних сообщений нет.{% else %}Сообщений пока нет. Напишите первое или отправьте файл.{% endif %}</p>
+        {% endfor %}
+    </div>
+</div>

@@ -67,9 +67,7 @@ def calc_weight_per_m(nomenclature) -> Decimal:
 
 def kg_to_mm(weight_kg, nomenclature) -> int:
     """Пересчитать вес в длину (мм), округление до мм."""
-    weight_per_m = nomenclature.weight_per_m_kg
-    if not weight_per_m:
-        raise ValidationError('Не рассчитан weight_per_m_kg у номенклатуры')
+    weight_per_m = nomenclature.weight_per_m_kg or calc_weight_per_m(nomenclature)
 
     weight_kg = Decimal(weight_kg)
     if weight_kg <= 0:
@@ -84,9 +82,7 @@ def kg_to_mm(weight_kg, nomenclature) -> int:
 
 def mm_to_kg(length_mm: int, nomenclature) -> Decimal:
     """Пересчитать длину (мм) в вес (кг), округление до 3 знаков."""
-    weight_per_m = nomenclature.weight_per_m_kg
-    if not weight_per_m:
-        raise ValidationError('Не рассчитан weight_per_m_kg у номенклатуры')
+    weight_per_m = nomenclature.weight_per_m_kg or calc_weight_per_m(nomenclature)
 
     if length_mm < 0:
         raise ValidationError('Длина не может быть отрицательной')

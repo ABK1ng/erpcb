@@ -1,12 +1,15 @@
 """Сервис приёма металла на склад."""
+import uuid
 from decimal import Decimal
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from warehouse.models import MetalPiece, MetalMovement
 
 from .metal_calc import kg_to_mm, mm_to_kg
+from .stock_lock import require_stock_available
 
 
 @transaction.atomic
@@ -15,9 +18,10 @@ def receive_piece(
     nomenclature,
     warehouse,
     dims: dict,
-    user: str,
+    user: AbstractBaseUser,
     storage_location=None,
     comment: str = '',
+    batch_id=None,
 ) -> MetalPiece:
     """Принять кусок металла на склад.
 
@@ -31,11 +35,16 @@ def receive_piece(
       user — имя/username (строка)
       storage_location — StorageLocation или None
       comment — комментарий
+      batch_id — идентификатор партии (одна отправка формы). Если не передан,
+                 генерируется автоматически, так что каждый вызов — своя партия.
 
     Возвращает созданный MetalPiece.
     """
     if not user:
         raise ValidationError('Не указан пользователь (user)')
+    require_stock_available(warehouse.pk)
+    if batch_id is None:
+        batch_id = uuid.uuid4()
 
     is_sheet = nomenclature.kind.name == 'Лист'
     is_kg = nomenclature.arrival_unit == 'kg'
@@ -96,6 +105,7 @@ def receive_piece(
         width_mm=width_mm,
         height_mm=height_mm,
         weight_kg=weight_kg,
+        batch_id=batch_id,
         user_ref=user,
         comment=comment,
     )
@@ -109,16 +119,18 @@ def receive_pieces_batch(
     *,
     nomenclature,
     warehouse,
-    user: str,
+    user: AbstractBaseUser,
     items: list[dict],
     storage_location=None,
     comment: str = '',
+    batch_id=None,
 ) -> list[MetalPiece]:
     """Приём нескольких кусков за раз (например, 10 листов одного размера).
 
     items — список dict с размерами, как в receive_piece.
     Все куски принимаются в одной транзакции.
     """
+    batch_id = batch_id or uuid.uuid4()
     return [
         receive_piece(
             nomenclature=nomenclature,
@@ -127,6 +139,7 @@ def receive_pieces_batch(
             user=user,
             storage_location=storage_location,
             comment=comment,
+            batch_id=batch_id,
         )
         for d in items
     ]

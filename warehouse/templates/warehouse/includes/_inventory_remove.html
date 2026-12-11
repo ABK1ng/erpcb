@@ -1,0 +1,9 @@
+<td>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="category" value="{{ category }}">
+        <input type="hidden" name="line_id" value="{{ row.pk }}">
+        <button class="btn stock-reset btn-sm" type="submit" name="action" value="remove"
+                aria-label="Убрать строку {{ row.nomenclature.name_display }}">Убрать</button>
+    </form>
+</td>

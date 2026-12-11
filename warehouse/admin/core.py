@@ -3,7 +3,7 @@ from django.contrib import admin
 from ..models import (
     Warehouse, StorageLocation,
     MetalKind, GoodsKind, MaterialType, MaterialMark,
-    Order, InventorySession,
+    Order, InventorySession, WarehouseAccess,
     MetalInventoryLine, GoodsInventoryLine,
 )
 
@@ -136,14 +136,48 @@ class GoodsInventoryLineInline(admin.TabularInline):
 
 @admin.register(InventorySession)
 class InventorySessionAdmin(admin.ModelAdmin):
-    list_display = ('warehouse', 'date', 'responsible', 'status', 'closed_at')
+    list_display = ('warehouse', 'date', 'responsible', 'opened_by', 'status', 'closed_at')
     list_filter = ('status', 'warehouse', 'date')
-    search_fields = ('responsible', 'warehouse__name')
+    search_fields = ('responsible__username', 'responsible__last_name', 'warehouse__name')
+    list_select_related = ('warehouse', 'responsible', 'opened_by')
     autocomplete_fields = ('warehouse',)
-    readonly_fields = ('date', 'closed_at')
+    readonly_fields = ('warehouse', 'responsible', 'opened_by', 'status', 'date', 'closed_at')
     inlines = (MetalInventoryLineInline, GoodsInventoryLineInline)
 
     fieldsets = (
-        (None, {'fields': ('warehouse', 'responsible', 'status')}),
+        (None, {'fields': ('warehouse', 'responsible', 'opened_by', 'status')}),
         ('Даты', {'fields': ('date', 'closed_at')}),
     )
+
+    # Пересчёт и закрытие выполняются через штатный складской процесс.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WarehouseAccess)
+class WarehouseAccessAdmin(admin.ModelAdmin):
+    list_display = ('position', 'operation', 'warehouse_scope')
+    list_filter = ('position', 'operation', 'warehouse')
+    search_fields = ('position__name', 'warehouse__name', 'warehouse__code')
+    list_select_related = ('position', 'warehouse')
+    ordering = ('position__name', 'operation', 'warehouse__name')
+
+    @admin.display(description='Склад', ordering='warehouse__name')
+    def warehouse_scope(self, obj):
+        return obj.warehouse or 'Все склады'
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    has_add_permission = has_view_permission
+    has_change_permission = has_view_permission
+    has_delete_permission = has_view_permission

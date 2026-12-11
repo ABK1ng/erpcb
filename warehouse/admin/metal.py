@@ -44,11 +44,11 @@ class MetalPieceAdmin(admin.ModelAdmin):
     list_filter = ('warehouse', 'nomenclature__kind')
     search_fields = (
         'nomenclature__mark__name', 'nomenclature__kind__name',
-        'warehouse__name', 'created_by',
+        'warehouse__name', 'created_by__username', 'created_by__last_name',
     )
     autocomplete_fields = ('nomenclature', 'warehouse', 'storage_location')
     readonly_fields = ('created_at',)
-    list_select_related = ('nomenclature', 'warehouse', 'storage_location')
+    list_select_related = ('nomenclature', 'warehouse', 'storage_location', 'created_by')
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'storage_location':
@@ -67,9 +67,9 @@ class MetalMovementAdmin(admin.ModelAdmin):
     list_filter = ('type', 'warehouse', 'is_reverted', 'created_at')
     search_fields = (
         'nomenclature__mark__name', 'nomenclature__kind__name',
-        'warehouse__name', 'user_ref', 'order__number', 'comment',
+        'warehouse__name', 'user_ref__username', 'user_ref__last_name', 'order__number', 'comment',
     )
     autocomplete_fields = ('nomenclature', 'warehouse', 'order', 'inventory_session')
     readonly_fields = ('created_at', 'is_reverted', 'reverted_by', 'reverted_at')
-    list_select_related = ('nomenclature', 'warehouse', 'order', 'inventory_session')
+    list_select_related = ('nomenclature', 'warehouse', 'order', 'inventory_session', 'user_ref')
     date_hierarchy = 'created_at'
