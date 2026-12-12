@@ -118,13 +118,27 @@ class EquipmentViewsTests(TestCase):
         self.assertContains(self.client.get(self.catalog_url), active)
         self.assertContains(self.client.get(self.detail_url()), active)
         self.client.force_login(self.other)
-        self.assertNotContains(self.client.get(reverse('dashboard')), f'href="{self.catalog_url}"')
+        dashboard = self.client.get(reverse('dashboard'))
+        self.assertNotContains(dashboard, f'href="{self.catalog_url}"')
+        self.assertNotContains(dashboard, '>Заказы<')
         admin = get_user_model().objects.create_superuser(username='catalog-admin')
         self.client.force_login(admin)
         warehouse_url = reverse('warehouse:index')
         warehouse = self.client.get(warehouse_url)
         self.assertContains(warehouse, f'class="nav-link active" href="{warehouse_url}"')
         self.assertNotContains(warehouse, active)
+        chats = self.client.get(reverse('project_chats:index'))
+        self.assertNotContains(chats, f'class="nav-link active" href="{warehouse_url}"')
+        self.assertNotContains(chats, active)
+
+        dashboard = self.client.get(reverse('dashboard'))
+        sidebar = dashboard.content.decode().split('<nav class="sidebar-nav">', 1)[1].split('</nav>', 1)[0]
+        labels = ('Общее', 'Главная', 'Склад', 'Главная склада', 'Остатки металла',
+                  'Остатки товара', 'Движения', 'Инвентаризация', 'Заказы', 'Шаблоны оборудования')
+        positions = [sidebar.index(f'>{label}<') for label in labels]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(sidebar.count('href="/equipment/"'), 1)
+        self.assertNotIn('Список заказов', sidebar)
 
     def test_search_matches_cyrillic_case_insensitively_and_uses_literal_terms(self):
         response = self.client.get(self.catalog_url, {'q': 'упаковщик (бета)'})

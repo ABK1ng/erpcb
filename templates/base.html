@@ -37,60 +37,56 @@
 
         <div class="nav-section" data-color="green">
             <div class="sidebar-section-label">Общее</div>
-            <a class="nav-link {% nav_active 'dashboard' %}" href="{% url 'dashboard' %}" title="Дашборд">
-                <i class="ti ti-layout-dashboard nav-icon"></i>
+            <a class="nav-link {% nav_active 'dashboard' %}" href="{% url 'dashboard' %}" title="Главная">
+                <i class="ti ti-layout-dashboard nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Главная</span>
             </a>
-            {% equipment_catalog_visible as show_equipment %}
-            {% if show_equipment %}
-            <a class="nav-link{% if request.resolver_match.namespace == 'equipment' %} active{% endif %}" href="{% url 'equipment:catalog' %}" title="Шаблоны оборудования"{% if request.resolver_match.namespace == 'equipment' %} aria-current="true"{% endif %}>
-                <i class="ti ti-settings nav-icon" aria-hidden="true"></i>
-                <span class="nav-label">Шаблоны оборудования</span>
-            </a>
-            {% endif %}
         </div>
 
         {% if warehouse_access.capabilities %}
         <div class="nav-section" data-color="orange">
             <div class="sidebar-section-label">Склад</div>
-            <a class="nav-link {% nav_active 'index' %}" href="{% url 'warehouse:index' %}" title="Главная склада">
-                <i class="ti ti-home nav-icon"></i>
+            <a class="nav-link {% nav_active 'warehouse:index' %}" href="{% url 'warehouse:index' %}" title="Главная склада">
+                <i class="ti ti-home nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Главная склада</span>
             </a>
             {% if warehouse_access.capabilities.view_metal_stock %}
-            <a class="nav-link {% nav_active 'metal_stock' %}" href="{% url 'warehouse:metal_stock' %}" title="Остатки металла">
-                <i class="ti ti-dimensions nav-icon"></i>
+            <a class="nav-link {% nav_active 'warehouse:metal_stock' %}" href="{% url 'warehouse:metal_stock' %}" title="Остатки металла">
+                <i class="ti ti-dimensions nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Остатки металла</span>
             </a>
             {% endif %}
             {% if warehouse_access.capabilities.view_goods_stock %}
-            <a class="nav-link {% nav_active 'goods_stock' %}" href="{% url 'warehouse:goods_stock' %}" title="Остатки товара">
-                <i class="ti ti-package nav-icon"></i>
+            <a class="nav-link {% nav_active 'warehouse:goods_stock' %}" href="{% url 'warehouse:goods_stock' %}" title="Остатки товара">
+                <i class="ti ti-package nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Остатки товара</span>
             </a>
             {% endif %}
             {% if warehouse_access.capabilities.view_metal_journal or warehouse_access.capabilities.view_goods_journal %}
-            <a class="nav-link {% nav_active 'movements' 'metal_movements' 'goods_movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
-                <i class="ti ti-arrows-exchange nav-icon"></i>
+            <a class="nav-link {% nav_active 'warehouse:movements' 'warehouse:metal_movements' 'warehouse:goods_movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
+                <i class="ti ti-arrows-exchange nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Движения</span>
             </a>
             {% endif %}
             {% if warehouse_access.capabilities.conduct_inventory %}
-            <a class="nav-link {% nav_active 'inventory_list' %}" href="{% url 'warehouse:inventory_list' %}" title="Инвентаризация">
-                <i class="ti ti-clipboard-check nav-icon"></i>
+            <a class="nav-link {% nav_active 'warehouse:inventory_list' 'warehouse:inventory_detail' %}" href="{% url 'warehouse:inventory_list' %}" title="Инвентаризация">
+                <i class="ti ti-clipboard-check nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Инвентаризация</span>
             </a>
             {% endif %}
         </div>
         {% endif %}
 
-        <div class="nav-section" data-color="green">
+        {% equipment_catalog_visible as show_equipment %}
+        {% if show_equipment %}
+        <div class="nav-section" data-color="blue">
             <div class="sidebar-section-label">Заказы</div>
-            <span class="nav-link opacity-50" aria-disabled="true" title="Список заказов пока недоступен">
-                <i class="ti ti-clipboard-list nav-icon" aria-hidden="true"></i>
-                <span class="nav-label">Список заказов</span>
-            </span>
+            <a class="nav-link{% if request.resolver_match.namespace == 'equipment' %} active{% endif %}" href="{% url 'equipment:catalog' %}" title="Шаблоны оборудования"{% if request.resolver_match.namespace == 'equipment' %} aria-current="true"{% endif %}>
+                <i class="ti ti-settings nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Шаблоны оборудования</span>
+            </a>
         </div>
+        {% endif %}
 
     </nav>
 
