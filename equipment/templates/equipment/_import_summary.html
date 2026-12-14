@@ -1,0 +1,42 @@
+{% load l10n %}
+{% if comparison %}
+{% include "equipment/_composition_comparison.html" %}
+{% endif %}
+{% if reports %}
+{% if reports.partial %}<p class="alert alert-warning">Предварительный расчёт по проверенным ветвям. Пропущено распознанных позиций с ошибками или непроверенными родителями: {{ reports.skipped }}. Исправьте ошибки перед созданием черновика.</p>{% endif %}
+<details class="card card-body mb-2" open><summary class="fw-semibold">Потребность в материалах ({{ reports.materials|length }})</summary>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Материал</th><th>Известная потребность</th><th>Полнота</th></tr></thead><tbody>
+        {% for group in reports.materials %}<tr><td>{{ group.metadata.name }}{% if not group.linked %}<span class="d-block small text-warning-emphasis">Без складской привязки</span>{% endif %}</td><td>{{ group.quantity|default_if_none:"—"|unlocalize }} {{ group.unit_label }}</td><td>{% if group.incomplete %}Неполные данные{% else %}Полная{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3">Нет материалов для расчёта.</td></tr>{% endfor %}
+    </tbody></table></div>
+</details>
+<details class="card card-body mb-2"><summary class="fw-semibold">Покупные комплектующие ({{ reports.purchases|length }})</summary>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Комплектующее</th><th>Количество</th><th>Склад</th></tr></thead><tbody>
+        {% for group in reports.purchases %}<tr><td>{{ group.metadata.name }}</td><td>{{ group.quantity|default_if_none:"—"|unlocalize }} {{ group.unit_label }}</td><td>{% if group.linked %}Привязано{% else %}Без привязки{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3">Нет покупных комплектующих.</td></tr>{% endfor %}
+    </tbody></table></div>
+</details>
+<details class="card card-body mb-2"><summary class="fw-semibold">Производственные участки ({{ reports.production|length }})</summary>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Участок</th><th>Позиций</th><th>Деталей</th><th>Узлов</th><th>Операций</th><th>Исполнений</th></tr></thead><tbody>
+        {% for area in reports.production %}<tr><td>{{ area.area_name }}</td><td>{{ area.unique_position_count }}</td><td>{{ area.total_parts }}</td><td>{{ area.total_assemblies }}</td><td>{{ area.operation_count }}</td><td>{{ area.total_operation_executions }}</td></tr>
+        {% empty %}<tr><td colspan="6">Нет распознанных операций.</td></tr>{% endfor %}
+    </tbody></table></div>
+</details>
+<details class="card card-body mb-2"><summary class="fw-semibold">Неполные данные</summary>
+    <dl class="small mb-0 mt-2">
+        <dt>Детали без материала ({{ reports.incomplete.missing_material|length }})</dt><dd>{% for row in reports.incomplete.missing_material %}<button type="button" class="btn btn-link btn-sm" data-jump="{{ row|unlocalize }}">Строка {{ row }}</button>{% empty %}—{% endfor %}</dd>
+        <dt>Материалы без привязки ({{ reports.incomplete.unlinked_material|length }})</dt><dd>{% for row in reports.incomplete.unlinked_material %}<button type="button" class="btn btn-link btn-sm" data-jump="{{ row|unlocalize }}">Строка {{ row }}</button>{% empty %}—{% endfor %}</dd>
+        <dt>Детали без нормы ({{ reports.incomplete.missing_consumption|length }})</dt><dd>{% for row in reports.incomplete.missing_consumption %}<button type="button" class="btn btn-link btn-sm" data-jump="{{ row|unlocalize }}">Строка {{ row }}</button>{% empty %}—{% endfor %}</dd>
+        <dt>Другие неполные данные расчёта ({{ reports.incomplete.invalid_material_data|length }})</dt><dd>{% for row in reports.incomplete.invalid_material_data %}<button type="button" class="btn btn-link btn-sm" data-jump="{{ row|unlocalize }}">Строка {{ row }}</button>{% empty %}—{% endfor %}</dd>
+        <dt>Покупки без привязки ({{ reports.unlinked_purchases|length }})</dt><dd>{% for row in reports.unlinked_purchases %}<button type="button" class="btn btn-link btn-sm" data-jump="{{ row|unlocalize }}">Строка {{ row }}</button>{% empty %}—{% endfor %}</dd>
+    </dl>
+</details>
+{% else %}
+<p class="alert alert-warning">Устраните критические ошибки, чтобы рассчитать ведомости и создать черновик.</p>
+{% endif %}
+<details class="card card-body mb-3"><summary class="fw-semibold">Исключённые позиции ({{ excluded|length }})</summary>
+    <ul class="small mb-0 mt-2">
+        {% for row in excluded %}<li><button type="button" class="btn btn-link btn-sm" data-jump="{{ row.source.row|unlocalize }}">{{ row.source.number }} — {{ row.source.name }}</button>{{ row.reasons|join:" · " }}</li>
+        {% empty %}<li>Исключённых позиций нет.</li>{% endfor %}
+    </ul>
+</details>

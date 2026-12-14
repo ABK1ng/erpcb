@@ -1,6 +1,6 @@
 <div class="modal fade" id="equipment-create" tabindex="-1" aria-labelledby="equipment-create-title" data-equipment-modal{% if create_form.errors %} data-reopen{% endif %}>
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form method="post" class="modal-content">
+        <form method="post" enctype="multipart/form-data" class="modal-content">
             {% csrf_token %}
             <div class="modal-header">
                 <h2 class="modal-title h5" id="equipment-create-title">Создать шаблон</h2>
@@ -12,14 +12,9 @@
                 {% for field in create_form %}
                 <div class="mb-3">
                     <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
-                    {% if field.name == 'category' and can_manage_references %}
-                    <div class="input-group">
-                        {{ field }}
-                        <button type="button" class="btn btn-outline-secondary" id="equipment-category-toggle" aria-label="Добавить категорию" title="Добавить категорию" aria-expanded="false" aria-controls="equipment-category-panel" hidden>
-                            <i class="ti ti-plus" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                    {% include "equipment/_inline_category.html" %}
+                    {% if field.name == 'category' %}
+                    {% include "equipment/_category_input.html" %}
+                    {% elif field.name == 'photo' %}{% include "equipment/_photo_input.html" %}
                     {% else %}{{ field }}{% endif %}
                     {{ field.errors }}
                     {% if field.name == 'category' and not can_manage_references %}<div class="form-text">Если список пуст, попросите сотрудника с правом управления справочниками добавить категорию.</div>{% endif %}

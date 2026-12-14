@@ -24,6 +24,7 @@ from .goods import (
     GoodsInventoryLine,
 )
 from .inventory import InventoryGoodsCount, InventoryMetalCount
+from .material_match import MaterialGradeMatch, MaterialGradeMatchChange
 
 __all__ = [
     'Warehouse', 'StorageLocation', 'MetalKind', 'GoodsKind',
@@ -32,4 +33,5 @@ __all__ = [
     'GoodsSpec', 'GoodsNomenclature', 'GoodsPiece', 'GoodsMovement',
     'GoodsInventoryLine', 'InventoryGoodsCount', 'InventoryMetalCount',
     'WarehouseAccess', 'WarehouseOperation',
+    'MaterialGradeMatch', 'MaterialGradeMatchChange',
 ]

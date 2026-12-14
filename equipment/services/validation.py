@@ -86,6 +86,17 @@ def _operations_for_version(version_id):
     )
 
 
+def _part_composition_issues(part, *, has_operations):
+    if part.metal_nomenclature_id is None and part.goods_nomenclature_id is None:
+        source = part.excel_source
+        imported = isinstance(source, dict) and str(source.get('material') or '').strip()
+        yield 'unlinked_material' if imported else 'missing_material'
+    if part.material_consumption is None:
+        yield 'missing_consumption'
+    if not has_operations:
+        yield 'missing_operations'
+
+
 def _save_position(position, changes, fields):
     unknown = changes.keys() - fields
     if unknown:

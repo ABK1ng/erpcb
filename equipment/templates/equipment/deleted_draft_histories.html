@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}История удалённых черновиков — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+<li class="breadcrumb-item active" aria-current="page">История удалённых черновиков</li>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">История удалённых черновиков</h1>
+{% url 'equipment:deleted_draft_histories' as index_url %}
+<form class="card card-body mb-3" id="equipment-filters" method="get" action="{{ index_url }}" data-results-url="{{ index_url }}">
+    <label for="deleted-drafts-query" class="form-label">Модель без оставшихся версий</label>
+    <div class="d-flex flex-wrap gap-2">
+        <input type="search" class="form-control w-auto" id="deleted-drafts-query" name="q" value="{{ query }}" maxlength="150">
+        <button type="submit" class="btn btn-primary">Найти</button>
+        <a class="btn btn-outline-secondary" href="{{ index_url }}" data-filter-reset>Сбросить</a>
+    </div>
+</form>
+<p class="small" role="status">
+    <span id="equipment-results-loading" hidden>Обновляем список…</span>
+    <span id="equipment-results-error" class="text-danger" hidden>Не удалось обновить список.</span>
+</p>
+<div id="equipment-results" aria-live="polite">{% include "equipment/_deleted_draft_results.html" %}</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'equipment/catalog.js' %}" defer></script>
+{% endblock %}

@@ -287,7 +287,7 @@ class EquipmentViewsTests(TestCase):
         response = self.client.post(url, {'name': ' Роботы ', 'description': 'Описание'})
         self.assertEqual(response.status_code, 201)
         category = EquipmentCategory.objects.get(name='Роботы')
-        self.assertEqual(response.json(), {'id': category.pk, 'name': category.name})
+        self.assertEqual(response.json(), {'id': category.pk, 'name': category.name, 'icon': ''})
         self.assertTrue(category.is_active)
         self.assertEqual(category.description, 'Описание')
         duplicate = self.client.post(url, {'name': 'Роботы'})
@@ -392,7 +392,10 @@ class EquipmentViewsTests(TestCase):
                 operation()
         self.packer.refresh_from_db()
         self.assertEqual(self.packer.responsible_designer_id, self.designer.pk)
-        self.assertRedirects(self.client.post(url, {'responsible_designer': ''}), self.detail_url())
+        self.assertRedirects(self.client.post(url, {
+            'responsible_designer': '', 'version_id': self.approved.pk, 'revision': self.approved.revision,
+            'equipment_updated_at': self.packer.updated_at.isoformat(),
+        }), self.detail_url())
         self.assertTrue(EquipmentChangeLog.objects.filter(equipment=self.packer, action='assign_designer').exists())
 
     def test_catalog_fragment_is_protected_and_preserves_combined_filters(self):

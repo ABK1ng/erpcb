@@ -1,6 +1,6 @@
 <div class="modal fade" id="equipment-reference-modal" tabindex="-1" aria-labelledby="equipment-reference-title" data-equipment-modal data-reopen data-return-url="{{ references_url }}">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form method="post" class="modal-content">
+        <form method="post" class="modal-content"{% if modal.form %} data-visual-target="reference-section-{{ modal.kind }}"{% endif %}>
             {% csrf_token %}
             <div class="modal-header">
                 <h2 class="modal-title h5" id="equipment-reference-title">{{ modal.title }}</h2>
@@ -10,6 +10,7 @@
                 {% if modal.form %}
                     {% if modal.item.code %}<p class="small text-body-secondary">Код {{ modal.item.code }}</p>{% endif %}
                     {% include "equipment/_form_fields.html" with form=modal.form %}
+                    <p class="small text-danger mb-0" data-visual-error role="alert" hidden></p>
                 {% else %}
                     <p class="fw-semibold text-break">{{ modal.item.name }}</p>
                     {% if modal.action == 'archive' %}

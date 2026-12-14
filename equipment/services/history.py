@@ -12,8 +12,12 @@ from equipment.permissions import VIEW_HISTORY
 
 
 def equipment_history(*, equipment_id, actor):
+    return tuple(equipment_history_query(equipment_id=equipment_id, actor=actor))
+
+
+def equipment_history_query(*, equipment_id, actor):
     EquipmentAccess.for_user(actor).require(VIEW_HISTORY)
-    return tuple(EquipmentChangeLog.objects.filter(equipment_id=equipment_id))
+    return EquipmentChangeLog.objects.filter(equipment_id=equipment_id)
 
 
 def _values(obj, fields):

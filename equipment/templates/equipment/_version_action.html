@@ -1,0 +1,46 @@
+<form id="equipment-editor-form" method="post" action="{{ request.path }}" data-version-action
+      data-editor-title="{{ title }}" data-editor-action="{{ editor_action }}"
+      data-submit-label="{% if editor_action == 'new-version' %}На основании утверждённой версии{% else %}{{ title }}{% endif %}"{% if blocked %} data-submit-blocked{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ version.revision }}">
+    <p class="fw-semibold mb-2">Версия {{ version.number }}</p>
+    {% if editor_action == 'submit' %}
+        <p>Ответственный конструктор — {{ equipment.responsible_designer|default_if_none:'не назначен' }}</p>
+    {% endif %}
+    {% if counts %}
+        <dl class="row small mb-3">
+            <dt class="col-8">Узлы и подузлы</dt><dd class="col-4">{{ counts.assemblies }}</dd>
+            <dt class="col-8">Детали</dt><dd class="col-4">{{ counts.parts }}</dd>
+            <dt class="col-8">Комплектующие</dt><dd class="col-4">{{ counts.components }}</dd>
+            <dt class="col-8">Производственные операции</dt><dd class="col-4">{{ counts.operations }}</dd>
+        </dl>
+    {% endif %}
+    {% if editor_action == 'submit' %}
+        {% include "equipment/_readiness_issues.html" with items=errors label='Критические ошибки' style='danger' %}
+        {% include "equipment/_readiness_issues.html" with items=warnings label='Предупреждения' style='warning' %}
+        {% if blocked %}
+        <p class="mb-0">Устраните критические ошибки перед отправкой.</p>
+        {% elif not warnings %}
+        <p class="mb-0">Шаблон готов к отправке на согласование.</p>
+        {% endif %}
+    {% elif editor_action == 'approve' %}
+        <input type="hidden" name="active_version" value="{{ active.pk|default_if_none:'' }}">
+        {% if active %}<p class="alert alert-warning">Действующая версия {{ active.number }} будет автоматически архивирована.</p>{% endif %}
+    {% elif editor_action == 'return' %}
+        <label for="version-return-reason" class="form-label">Причина возврата на доработку</label>
+        <textarea id="version-return-reason" class="form-control" name="reason" rows="4" required></textarea>
+    {% elif editor_action == 'new-version' %}
+        <p>Выберите источник состава для нового черновика. Номер назначится автоматически. Версия {{ version.number }} продолжит действовать.</p>
+        <a class="btn btn-outline-success" href="{% url 'equipment:excel_import_version' equipment.pk version.pk 'new-version' %}"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Импортировать из Excel</a>
+    {% elif editor_action == 'archive' %}
+        <p class="alert alert-warning">После архивирования у оборудования не останется действующей версии.</p>
+    {% elif editor_action == 'delete-draft' %}
+        <p>Черновик и перечисленные элементы состава будут удалены. Записи об удалении сохранятся в истории.</p>
+    {% endif %}
+    {% if editor_action == 'approve' or editor_action == 'archive' or editor_action == 'delete-draft' %}
+        <div class="form-check">
+            <input id="version-confirm" class="form-check-input" type="checkbox" name="confirm" value="yes" required>
+            <label for="version-confirm" class="form-check-label">Подтверждаю действие</label>
+        </div>
+    {% endif %}
+</form>

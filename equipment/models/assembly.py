@@ -199,13 +199,20 @@ class PurchasedComponent(models.Model):
             ),
         ]
 
+    @property
+    def source_label(self):
+        source = self.excel_source
+        if not isinstance(source, dict):
+            return ''
+        return str(source.get('name') or '').strip() or str(source.get('drawing') or '').strip()
+
     def __str__(self):
         snapshot_name = self.nomenclature_snapshot.get('name')
         if snapshot_name:
             return snapshot_name
         if self.goods_nomenclature_id is not None:
             return str(self.goods_nomenclature)
-        return self.excel_source.get('name') or 'Неподвязанное комплектующее'
+        return self.source_label or 'Неподвязанное комплектующее'
 
     def clean(self):
         super().clean()
@@ -220,9 +227,7 @@ class PurchasedComponent(models.Model):
             nomenclature = None  # Существование внешнего ключа проверяет full_clean().
         if nomenclature is not None and self.unit != nomenclature.unit:
             errors['unit'] = 'Единица комплектующего должна совпадать со складской единицей товара.'
-        if self.goods_nomenclature_id is None and not (
-            isinstance(self.excel_source, dict) and str(self.excel_source.get('name') or '').strip()
-        ):
-            errors['excel_source'] = 'Укажите исходное наименование неподвязанного комплектующего.'
+        if self.goods_nomenclature_id is None and (not self.source_label or 'name' not in self.excel_source):
+            errors['excel_source'] = 'Укажите исходное наименование или артикул неподвязанного комплектующего.'
         if errors:
             raise ValidationError(errors)

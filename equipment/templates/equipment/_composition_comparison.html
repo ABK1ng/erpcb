@@ -1,0 +1,58 @@
+<section class="card card-body mb-3" data-composition-comparison aria-labelledby="composition-comparison-title">
+    <h3 id="composition-comparison-title" class="h5">Сравнение технического состава</h3>
+    <p class="mb-2">
+        {% for status, count in comparison.counts.items %}
+        {% for key, label in comparison_statuses.items %}{% if key == status %}<span class="badge text-bg-secondary">{{ label }} · {{ count }}</span>{% endif %}{% endfor %}
+        {% endfor %}
+    </p>
+    <p>Изменённых полей: {{ comparison.field_count }}.</p>
+    {% if comparison.manual_count %}<p class="alert alert-warning">У {{ comparison.manual_count }} затронутых позиций есть подтверждённые журналом правки состава в ERP.</p>{% endif %}
+    <div class="row g-2 mb-2" data-comparison-controls hidden>
+        <div class="col-sm-6">
+            <label class="form-label" for="comparison-query">Найти позицию</label>
+            <input id="comparison-query" type="search" class="form-control" data-comparison-search>
+        </div>
+        <div class="col-sm-6">
+            <label class="form-label" for="comparison-filter">Тип отличия</label>
+            <select id="comparison-filter" class="form-select" data-comparison-filter>
+                <option value="">Все позиции</option>
+                {% for key, label in comparison_statuses.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                <option value="manual">Правки в ERP</option>
+            </select>
+        </div>
+    </div>
+    <ul class="list-group mb-2" data-comparison-rows></ul>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-comparison-pagination hidden>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-comparison-prev>Назад</button>
+        <span class="small" role="status" data-comparison-page></span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-comparison-next>Далее</button>
+    </div>
+    {{ comparison.entries|json_script:"comparison-positions" }}
+    {{ comparison_fields|json_script:"comparison-fields" }}
+    {{ comparison_statuses|json_script:"comparison-statuses" }}
+
+    <h4 class="h6">Сравнение сводных ведомостей</h4>
+    {% for report in comparison.reports %}
+    <details class="border rounded p-2 mb-2">
+        <summary class="fw-semibold">{{ report.title }}</summary>
+        {% if report.unknown_before or report.unknown_after %}
+        <p class="small text-warning-emphasis">Деталей без определённого материала до импорта: {{ report.unknown_before }}. После: {{ report.unknown_after }}.</p>
+        {% endif %}
+        <div class="table-responsive mt-2">
+            <table class="table table-sm mb-0">
+                <thead><tr><th scope="col">Позиция</th><th scope="col">Ед.</th><th scope="col">До</th><th scope="col">После</th><th scope="col">Разница</th></tr></thead>
+                <tbody>
+                {% for row in report.rows %}
+                <tr>
+                    <td>{{ row.name }}</td><td>{{ row.unit }}</td>
+                    <td>{{ row.before|default_if_none:'—' }}{% if row.incomplete_before %}<span class="d-block small text-warning-emphasis">Неполные данные</span>{% endif %}</td>
+                    <td>{{ row.after|default_if_none:'—' }}{% if row.incomplete_after %}<span class="d-block small text-warning-emphasis">Неполные данные</span>{% endif %}</td>
+                    <td>{{ row.delta|default_if_none:'—' }}</td>
+                </tr>
+                {% empty %}<tr><td colspan="5">Нет позиций для расчёта.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endfor %}
+</section>

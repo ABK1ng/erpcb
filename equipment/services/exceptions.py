@@ -23,3 +23,15 @@ class RevisionConflict(EquipmentServiceError):
 
 class InvalidStructure(EquipmentServiceError):
     """Состав версии содержит повреждённые связи."""
+
+
+class EquipmentDetailsConflict(EquipmentServiceError):
+    def __init__(self):
+        super().__init__('Общие реквизиты оборудования изменились. Откройте актуальную форму.',
+                         code='equipment_details_conflict')
+
+
+class ActiveVersionConflict(EquipmentServiceError):
+    def __init__(self):
+        super().__init__('Действующая версия изменилась. Проверьте обновлённое подтверждение.',
+                         code='active_version_conflict')

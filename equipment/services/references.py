@@ -12,7 +12,7 @@ from .validation import _locked_reference
 @transaction.atomic
 def save_reference(model, *, actor, pk=None, **fields):
     """Создать, изменить, архивировать или восстановить запись справочника."""
-    allowed = {'name', 'description', 'is_active'}
+    allowed = {'name', 'description', 'is_active', 'icon'}
     if model is ProductionArea:
         allowed.add('display_order')
         if pk is None:

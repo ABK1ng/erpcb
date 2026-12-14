@@ -1,4 +1,4 @@
-function setupCatalogFilters() {
+function setupEquipmentFilters() {
     const filters = document.getElementById('equipment-filters');
     const results = document.getElementById('equipment-results');
     const loading = document.getElementById('equipment-results-loading');
@@ -37,8 +37,10 @@ function setupCatalogFilters() {
         error.hidden = true;
         results.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(endpoint, { signal: currentRequest.signal });
-            if (!response.ok || response.redirected) throw new Error('Catalog request failed');
+            const response = await fetch(endpoint, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: currentRequest.signal,
+            });
+            if (!response.ok || response.redirected) throw new Error('Results request failed');
             const html = await response.text();
             if (request === currentRequest) results.innerHTML = html;
         } catch {
@@ -57,7 +59,7 @@ function setupCatalogFilters() {
         refresh(collectFilters());
     });
     filters.addEventListener('change', (event) => {
-        if (event.target.matches('select')) refresh(collectFilters());
+        if (event.target.matches('select, input[type="date"]')) refresh(collectFilters());
     });
     filters.elements.q.addEventListener('input', () => {
         cancelUpdate();
@@ -73,8 +75,8 @@ function setupCatalogFilters() {
         restoreFilters(url);
         refresh(url);
     }
-    results.addEventListener('click', (event) => followFilterLink(event, '[data-catalog-pagination] a'));
-    filters.addEventListener('click', (event) => followFilterLink(event, '[data-catalog-reset]'));
+    results.addEventListener('click', (event) => followFilterLink(event, '[data-catalog-pagination] a, [data-filter-pagination] a'));
+    filters.addEventListener('click', (event) => followFilterLink(event, '[data-catalog-reset], [data-filter-reset]'));
     window.addEventListener('popstate', () => {
         const url = new URL(location.href);
         restoreFilters(url);
@@ -82,50 +84,4 @@ function setupCatalogFilters() {
     });
 }
 
-function setupInlineCategory(form) {
-    const toggle = document.getElementById('equipment-category-toggle');
-    const panel = document.getElementById('equipment-category-panel');
-    const error = document.getElementById('equipment-category-error');
-    const category = document.getElementById('create_category');
-    const submit = panel.querySelector('button[type="submit"]');
-
-    function showPanel(open) {
-        panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        if (open) form.elements.namedItem('name').focus();
-    }
-
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => showPanel(panel.hidden));
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        submit.disabled = true;
-        error.hidden = true;
-        try {
-            const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
-            if (response.redirected || ![201, 400].includes(response.status)) {
-                throw new Error('Category request failed');
-            }
-            const data = await response.json();
-            if (data.errors) {
-                error.textContent = Object.values(data.errors).flat().map((item) => item.message).join(' ');
-                error.hidden = false;
-                return;
-            }
-            category.add(new Option(data.name, data.id, false, true));
-            document.getElementById('id_category').add(new Option(data.name, data.id));
-            form.reset();
-            showPanel(false);
-            category.focus();
-        } catch {
-            error.textContent = 'Не удалось сохранить категорию. Повторите попытку.';
-            error.hidden = false;
-        } finally {
-            submit.disabled = false;
-        }
-    });
-}
-
-setupCatalogFilters();
-const inlineCategory = document.getElementById('equipment-inline-category');
-if (inlineCategory) setupInlineCategory(inlineCategory);
+setupEquipmentFilters();

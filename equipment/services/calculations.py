@@ -1,15 +1,66 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
+from hashlib import sha256
 from itertools import groupby
 from operator import attrgetter
 
-from equipment.models import AssemblyUnit, Part, ProductionOperation, PurchasedComponent
+from equipment.models import AssemblyUnit, EquipmentVersion, Part, ProductionOperation, PurchasedComponent
 from warehouse.models import GoodsKind
 
 from .exceptions import InvalidStructure
+from .excel_import.matching import MaterialClassifier
+from .excel_import.parser import normalized
+from .nomenclature import GOODS_RELATED, MATERIAL_RELATED, metal_nomenclature_name, nomenclature_snapshot, part_material
 from .structure import _AssemblyTree
-from .validation import _get_position, _operations_for_version, _view_version
+from .validation import _get_position, _operations_for_version, _part_composition_issues, _view_version
+
+
+_GOODS_FIELDS = tuple(f'goods_nomenclature__{field}' for field in GOODS_RELATED)
+_UNIT_LABELS = dict(GoodsKind.Unit.choices)
+
+
+def report_parts(version):
+    return version.parts.select_related(*MATERIAL_RELATED, *_GOODS_FIELDS)
+
+
+def report_components(version):
+    return version.purchased_components.select_related(*_GOODS_FIELDS)
+
+
+def _historical(version):
+    return version.status in (EquipmentVersion.Status.APPROVED, EquipmentVersion.Status.ARCHIVED)
+
+
+@dataclass(frozen=True)
+class RequirementPosition:
+    position: Part | PurchasedComponent
+    multiplier: int | None
+    count: int | Decimal | None
+    quantity: Decimal | None
+
+
+@dataclass
+class RequirementGroup:
+    key: str
+    unit: str
+    metadata: dict
+    rows: list[RequirementPosition] = field(default_factory=list)
+    quantity: Decimal | None = None
+    incomplete: bool = False
+    linked: bool = True
+    references: dict[str, None] = field(default_factory=dict)
+
+    @property
+    def unit_label(self):
+        return _UNIT_LABELS.get(self.unit, '—')
+
+    def add(self, row):
+        self.rows.append(row)
+        if row.quantity is None:
+            self.incomplete = True
+        else:
+            self.quantity = (self.quantity or Decimal(0)) + row.quantity
 
 
 @dataclass(frozen=True)
@@ -27,6 +78,7 @@ class MaterialReport:
     parts_without_material: tuple[Part, ...]
     parts_without_consumption: tuple[Part, ...]
     parts_with_missing_data: tuple[Part, ...]
+    unlinked_requirements: tuple[tuple[str, str, Decimal], ...] = ()
 
     @property
     def is_complete(self):
@@ -78,6 +130,15 @@ class ProductionAreaSummary:
     area_name: str
     parts: tuple[ProductionPosition, ...]
     assemblies: tuple[ProductionPosition, ...]
+    icon: str = 'tools'
+
+    @property
+    def total_parts(self):
+        return sum(position.quantity for position in self.parts)
+
+    @property
+    def total_assemblies(self):
+        return sum(position.quantity for position in self.assemblies)
 
     @property
     def unique_position_count(self):
@@ -110,74 +171,136 @@ def effective_quantity(*, model, version_id, position_id, actor):
     return tree.effective_quantity(position)
 
 
+def _position_metadata(version, item, snapshot, fallback):
+    if _historical(version):
+        return {'name': fallback, **snapshot} if isinstance(snapshot, dict) else {'name': fallback}
+    return nomenclature_snapshot(item) if item is not None else {'name': fallback}
+
+
+def _material_groups(version, tree, parts, *, classifier=None):
+    groups, warnings = {}, defaultdict(list)
+    unknown_units = set()
+    if parts and classifier is None:
+        classifier = MaterialClassifier()
+    with localcontext() as context:
+        # Запас на норму и сумму всех целочисленных множителей.
+        context.prec = sum(tree.quantities.get(part.assembly_unit_id, 0) * part.quantity
+                           for part in parts).bit_length() + 12
+        for part in parts:
+            display, metal = part_material(version, part, classifier)
+            part.material_display = display
+            codes = list(_part_composition_issues(part, has_operations=True))
+            material = part.metal_nomenclature or part.goods_nomenclature
+            kind = 'metal' if part.metal_nomenclature_id is not None else 'goods'
+            unit = part.consumption_unit
+            rate = part.material_consumption
+            multiplier = tree.quantities.get(part.assembly_unit_id)
+            invalid_rate = rate is not None and (
+                rate <= 0 or unit not in GoodsKind.Unit.values or kind == 'metal' and unit == GoodsKind.Unit.PCS
+            )
+            if multiplier is None or invalid_rate or (part.metal_nomenclature_id and part.goods_nomenclature_id):
+                codes.append('invalid_material_data')
+            for code in codes:
+                warnings[code].append(part)
+            if material is None:
+                _unlinked_material(groups, tree, part, display, metal, unit, multiplier, codes)
+                continue
+
+            identity = kind, material.pk
+            key = (*identity, unit)
+            if not unit:
+                unknown_units.add(identity)
+            if key not in groups:
+                label = 'Металл' if kind == 'metal' else 'Товар'
+                metadata = _position_metadata(version, material, part.material_snapshot, f'{label} №{material.pk}')
+                if kind == 'metal':
+                    metadata['name'] = metal_nomenclature_name(
+                        material, part.material_snapshot if _historical(version) else None, classifier=classifier,
+                    )
+                groups[key] = RequirementGroup(
+                    f'{kind}-{material.pk}-{unit or "unknown"}', unit, metadata,
+                )
+            count = tree.effective_quantity(part) if multiplier is not None else None
+            quantity = count * rate if not codes else None
+            groups[key].add(RequirementPosition(part, multiplier, count, quantity))
+
+    for (kind, item_id, _), group in groups.items():
+        group.incomplete |= (kind, item_id) in unknown_units or (kind, item_id, '') in groups
+    return groups, warnings
+
+
+def _unlinked_material(groups, tree, part, display, metal, unit, multiplier, codes):
+    if not display['raw'].strip():
+        return
+    identity = sha256(repr(metal.identity if metal else normalized(display['name'])).encode()).hexdigest()
+    key = ('source', identity, unit)
+    if key not in groups:
+        metadata = {
+            'name': display['name'], 'kind': display.get('kind', '').capitalize(),
+            'type': display.get('material_type', '').capitalize(),
+            'mark': display.get('warehouse_mark') or display.get('mark', ''),
+            'size': '×'.join(display.get('dimensions', ())).replace('.', ','),
+        }
+        groups[key] = RequirementGroup(f'unlinked-{identity}-{unit or "unknown"}', unit, metadata, linked=False)
+    count = tree.effective_quantity(part) if multiplier is not None else None
+    quantity = count * part.material_consumption if set(codes) == {'unlinked_material'} else None
+    groups[key].add(RequirementPosition(part, multiplier, count, quantity))
+
+
 def material_requirements(*, version_id, actor):
-    """Объединить потребность по каталогу, номенклатуре и единице расхода."""
+    """Вернуть известную потребность и неполные позиции для существующих потребителей."""
     version = _view_version(version_id, actor)
     tree = _AssemblyTree(version.pk)
-    quantities = defaultdict(Decimal)
-    names = {}
-    without_material, without_consumption, missing_data, complete = [], [], [], []
-
-    for part in version.parts.select_related(
-        'metal_nomenclature__kind', 'metal_nomenclature__mark',
-        'goods_nomenclature__spec__kind', 'goods_nomenclature__spec__mark',
-    ):
-        if part.metal_nomenclature_id is None and part.goods_nomenclature_id is None:
-            without_material.append(part)
-        if part.material_consumption is None:
-            without_consumption.append(part)
-
-        material_ids = part.metal_nomenclature_id, part.goods_nomenclature_id
-        if (
-            sum(material_id is not None for material_id in material_ids) != 1
-            or part.material_consumption is None or part.material_consumption <= 0
-            or part.consumption_unit not in GoodsKind.Unit.values
-            or (part.metal_nomenclature_id is not None and part.consumption_unit == GoodsKind.Unit.PCS)
-            or part.assembly_unit_id not in tree.quantities
-        ):
-            missing_data.append(part)
-            continue
-
-        if part.metal_nomenclature_id is not None:
-            key = ('metal', part.metal_nomenclature_id, part.consumption_unit)
-            nomenclature = part.metal_nomenclature
-        else:
-            key = ('goods', part.goods_nomenclature_id, part.consumption_unit)
-            nomenclature = part.goods_nomenclature
-        names[key] = part.material_snapshot.get('name') or nomenclature.name_display
-        complete.append((key, tree.effective_quantity(part), part.material_consumption))
-
-    with localcontext() as context:
-        # Разрядность суммы целых множителей и запас на 12 цифр нормы.
-        context.prec = sum(count for _, count, _ in complete).bit_length() + 12
-        for key, count, consumption in complete:
-            quantities[key] += count * consumption
+    parts = list(report_parts(version))
+    groups, warnings = _material_groups(version, tree, parts)
+    without_material = set(warnings['missing_material']) | set(warnings['unlinked_material'])
+    missing = without_material | set(warnings['missing_consumption']) | set(warnings['invalid_material_data'])
     return MaterialReport(
-        tuple(MaterialRequirement(*key, quantity, names[key]) for key, quantity in sorted(quantities.items())),
-        tuple(without_material), tuple(without_consumption), tuple(missing_data),
+        tuple(MaterialRequirement(*key, group.quantity, group.metadata['name'])
+              for key, group in sorted(groups.items()) if group.linked and group.quantity is not None),
+        tuple(part for part in parts if part in without_material),
+        tuple(warnings['missing_consumption']), tuple(part for part in parts if part in missing),
+        tuple((group.metadata['name'], group.unit, group.quantity) for group in groups.values()
+              if not group.linked and group.quantity is not None),
     )
+
+
+def _component_groups(version, tree, components):
+    groups = {}
+    with localcontext() as context:
+        context.prec = sum(tree.quantities.get(item.assembly_unit_id, 1) for item in components).bit_length() + 12
+        for item in components:
+            linked = item.goods_nomenclature_id is not None
+            source = item.excel_source if isinstance(item.excel_source, dict) else {}
+            key = (item.goods_nomenclature_id, item.unit) if linked else (None, item.pk)
+            if key not in groups:
+                name = (f'Товар №{item.goods_nomenclature_id}' if linked else
+                        item.source_label or 'Неподвязанное комплектующее')
+                identity = f'goods-{item.goods_nomenclature_id}-{item.unit}' if linked else f'source-{item.pk}'
+                groups[key] = RequirementGroup(
+                    identity, item.unit, _position_metadata(
+                        version, item.goods_nomenclature, item.nomenclature_snapshot, name,
+                    ), linked=linked,
+                )
+            group = groups[key]
+            reference = source.get('drawing') or group.metadata.get('reference')
+            if reference:
+                group.references[str(reference)] = None
+            multiplier = tree.quantities.get(item.assembly_unit_id)
+            group.add(RequirementPosition(item, multiplier, item.quantity, tree.effective_quantity(item)))
+    return groups
 
 
 def component_report(*, version_id, actor):
     """Объединить потребность по номенклатуре и сохранённой единице количества."""
     version = _view_version(version_id, actor)
     tree = _AssemblyTree(version.pk)
-    components, unlinked = [], []
-    for item in version.purchased_components.select_related(
-        'goods_nomenclature__spec__kind', 'goods_nomenclature__spec__mark',
-    ):
-        (unlinked if item.goods_nomenclature_id is None else components).append(item)
-    quantities = defaultdict(Decimal)
-    names = {}
-    with localcontext() as context:
-        context.prec = sum(tree.quantities.get(item.assembly_unit_id, 1) for item in components).bit_length() + 12
-        for item in components:
-            key = item.goods_nomenclature_id, item.unit
-            quantities[key] += tree.effective_quantity(item)
-            names[key] = str(item)
+    components = list(report_components(version))
+    groups = _component_groups(version, tree, components)
     return ComponentReport(
-        tuple(ComponentRequirement(*key, quantity, names[key]) for key, quantity in sorted(quantities.items())),
-        tuple(unlinked),
+        tuple(ComponentRequirement(*key, groups[key].quantity, groups[key].metadata['name'])
+              for key in sorted(key for key in groups if key[0] is not None)),
+        tuple(item for item in components if item.goods_nomenclature_id is None),
     )
 
 
@@ -190,19 +313,25 @@ def production_area_summary(*, version_id, actor):
     """Сгруппировать позиции и операции. Одна позиция учитывается один раз на участке."""
     version = _view_version(version_id, actor)
     tree = _AssemblyTree(version.pk)
-    operations = _operations_for_version(version.pk).select_related('area', 'part', 'assembly_unit').order_by(
+    return _production_area_summary(version, tree, _report_operations(version))
+
+
+def _report_operations(version):
+    return _operations_for_version(version.pk).select_related('area', 'part', 'assembly_unit').order_by(
         'area__display_order', 'area__name', 'area_id', *ProductionOperation._meta.ordering,
     )
+
+
+def _production_area_summary(version, tree, operations, *, include_paths=True):
     summaries = []
     for area_id, area_operations in groupby(operations, key=attrgetter('area_id')):
         parts, assemblies = {}, {}
         names = set()
-        area_name = ''
         for operation in area_operations:
             position = operation.part if operation.part_id is not None else operation.assembly_unit
             if position is None or position.version_id != version.pk:
                 raise InvalidStructure('Операция ссылается на позицию за пределами своей версии.')
-            area_name = operation.area.name
+            area = operation.area
             if operation.area_name_snapshot:
                 names.add(operation.area_name_snapshot)
             is_part = operation.part_id is not None
@@ -211,12 +340,15 @@ def production_area_summary(*, version_id, actor):
                 parent_id = position.assembly_unit_id if is_part else position.parent_id
                 positions[position.pk] = ProductionPosition(
                     position.pk, position.name, position.drawing_number, tree.effective_quantity(position),
-                    tree.path(parent_id),
+                    tree.path(parent_id) if include_paths else (),
                 )
             positions[position.pk].operations.append(
                 OperationSummary(operation.pk, operation.work_description, operation.display_order),
             )
-        if len(names) == 1:
-            area_name = names.pop()
-        summaries.append(ProductionAreaSummary(area_id, area_name, tuple(parts.values()), tuple(assemblies.values())))
+        area_name = area.name
+        if _historical(version):
+            area_name = ' / '.join(sorted(names)) or f'Участок №{area_id}'
+        summaries.append(ProductionAreaSummary(
+            area_id, area_name, tuple(parts.values()), tuple(assemblies.values()), area.display_icon,
+        ))
     return tuple(summaries)

@@ -148,6 +148,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_ROOT = environ.get('ERP_MEDIA_ROOT', BASE_DIR / 'media')
 
 STATICFILES_DIRS = [BASE_DIR / 'static'] 
 

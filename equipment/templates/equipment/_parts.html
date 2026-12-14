@@ -1,0 +1,31 @@
+<div data-part-list>
+    {% if parts %}
+    <label class="visually-hidden" for="equipment-part-search{% if unit_panel %}-unit{% endif %}">Поиск деталей</label>
+    <input id="equipment-part-search{% if unit_panel %}-unit{% endif %}" class="form-control form-control-sm equipment-part-search mb-2" type="search" placeholder="Поиск деталей" data-part-search>
+    <div class="table-responsive border rounded">
+        <table class="table table-sm align-middle mb-0 equipment-positions">
+            <thead><tr>
+                <th scope="col">Наименование</th><th scope="col">Чертёж</th><th scope="col">Количество</th>
+                <th scope="col">Материал</th><th scope="col">Норма на деталь</th><th scope="col">Участки</th>
+                {% if can_edit_structure %}<th scope="col" class="text-end">Действия</th>{% endif %}
+            </tr></thead>
+            <tbody>
+            {% for item in parts %}
+                <tr data-part-row>
+                    <td class="fw-semibold text-break">{{ item.name }}</td><td>{{ item.drawing_number|default:'—' }}</td><td>{{ item.quantity }} шт</td>
+                    <td>{{ item.material_display.name|default:'—' }}{% include "equipment/_material_details.html" with material=item.material_display %}</td>
+                    <td>{% if item.material_consumption != None %}{{ item.material_consumption|floatformat:'-3' }} {{ item.get_consumption_unit_display }}{% else %}—{% endif %}</td>
+                    <td>
+                    {% for operation in item.display_operations %}
+                        <span class="badge bg-body-tertiary text-body fw-normal text-wrap text-start" title="{{ operation.work_description }}"><i class="ti ti-{{ operation.area.display_icon }}" aria-hidden="true"></i> {% firstof operation.area_name_snapshot operation.area.name %}</span>
+                    {% empty %}—{% endfor %}
+                    </td>
+                    {% include "equipment/_position_actions.html" with kind='part' %}
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-body-secondary small mt-2 mb-0" data-part-empty hidden>По вашему запросу деталей не найдено.</p>
+    {% else %}<p class="text-body-secondary small mb-0">Деталей пока нет.</p>{% endif %}
+</div>

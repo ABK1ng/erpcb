@@ -1,0 +1,81 @@
+{% load l10n %}
+{% if report_kind == 'production' %}
+<div data-report-table>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <input type="search" class="form-control form-control-sm equipment-part-search" aria-label="Поиск по операциям" placeholder="Поиск по операциям" data-report-search>
+        <select class="form-select form-select-sm w-auto" aria-label="Тип объекта" data-report-type>
+            <option value="">Все объекты</option><option value="part">Детали</option><option value="assembly">Сборочные узлы</option>
+        </select>
+        <select class="form-select form-select-sm w-auto" aria-label="Сортировка операций" data-report-sort>
+            <option value="name">По наименованию</option><option value="-name">По наименованию (Я–А)</option>
+            <option value="-count">По числу исполнений</option><option value="path">По пути вложенности</option>
+        </select>
+    </div>
+    <div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+        <thead><tr>
+            <th scope="col">Наименование</th><th scope="col">Чертёж</th><th scope="col">Путь до родителя</th><th scope="col">Тип объекта</th>
+            <th scope="col">Количество</th><th scope="col">Операция</th><th scope="col">Исполнений</th>
+        </tr></thead>
+        <tbody>
+        {% for kind, label, position in production_rows %}
+            {% for operation in position.operations %}
+            <tr data-report-row data-type="{{ kind }}" data-name="{{ position.name }}" data-count="{{ position.quantity|unlocalize }}">
+                <th scope="row" class="text-break">{{ position.name }}</th><td>{{ position.drawing_number|default:'—' }}</td>
+                <td class="text-break" data-report-path>{% include "equipment/_report_path.html" with path=position.parent_path %}</td><td>{{ label }}</td>
+                <td>{{ position.quantity }}</td><td class="text-break">{{ operation.description|default:'Без описания' }}</td><td>{{ position.quantity }}</td>
+            </tr>
+            {% endfor %}
+        {% endfor %}
+        </tbody>
+    </table></div>
+    <p class="small text-body-secondary mt-2 mb-0" data-report-empty hidden>По вашему запросу операций не найдено.</p>
+</div>
+{% elif report_kind == 'warning' %}
+<div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+    <thead><tr>
+        <th scope="col">Позиция</th><th scope="col">Чертёж</th><th scope="col">Путь до родителя</th>
+        <th scope="col">Материал</th>
+        {% if can_edit_structure %}<th scope="col">Действие</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for position, path, kind in warning_rows %}
+        <tr>
+            <th scope="row" class="text-break">{{ position }}</th>
+            <td>{% firstof position.drawing_number position.excel_source.drawing '—' %}</td>
+            <td class="text-break">{% include "equipment/_report_path.html" %}</td>
+            <td class="text-break">{{ position.material_display.name|default:'—' }}{% include "equipment/_material_details.html" with material=position.material_display %}</td>
+            {% if can_edit_structure %}
+            <td><button type="button" class="btn btn-sm btn-outline-success" data-report-editor="{% url 'equipment:position_editor' equipment.pk version.pk kind position.pk 'edit' %}">Открыть редактор</button></td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+{% if group.incomplete %}<p class="small text-warning-emphasis">Расчёт неполный. Позиции без указанной единицы расхода выделены в ведомости отдельно.</p>{% endif %}
+<div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+    <thead><tr>
+        <th scope="col">{% if report_kind == 'material' %}Деталь{% else %}Комплектующее{% endif %}</th>
+        <th scope="col">Обозначение</th><th scope="col">Путь до родителя</th>
+        <th scope="col">На родителя</th><th scope="col">Множитель вложенности</th>
+        {% if report_kind == 'material' %}<th scope="col">Материал</th><th scope="col">Всего деталей</th><th scope="col">Норма на деталь</th>{% endif %}
+        <th scope="col">Потребность</th>
+    </tr></thead>
+    <tbody>
+    {% for row, path in requirement_rows %}
+        <tr>
+            <th scope="row" class="text-break">{% if report_kind == 'material' %}{{ row.position.name }}{% else %}{{ group.metadata.name }}{% endif %}</th>
+            <td>{% firstof row.position.drawing_number row.position.excel_source.drawing group.metadata.reference '—' %}</td>
+            <td class="text-break">{% include "equipment/_report_path.html" %}</td>
+            <td>{{ row.position.quantity|floatformat:'-3' }}</td><td>{{ row.multiplier|default_if_none:'—' }}</td>
+            {% if report_kind == 'material' %}
+            <td>{{ row.position.material_display.name|default:'—' }}{% include "equipment/_material_details.html" with material=row.position.material_display %}</td>
+            <td>{{ row.count|default_if_none:'—' }}</td>
+            <td>{% if row.position.material_consumption != None %}{{ row.position.material_consumption|floatformat:'-3' }} {{ row.position.get_consumption_unit_display }}{% else %}Не указана{% endif %}</td>
+            {% endif %}
+            <td>{% if row.quantity != None %}{{ row.quantity|floatformat:'-3' }} {{ group.unit_label }}{% else %}Не определена{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% endif %}

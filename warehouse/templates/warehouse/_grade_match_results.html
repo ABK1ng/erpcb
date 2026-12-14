@@ -1,0 +1,13 @@
+<div class="card table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Исходная марка</th><th>Складская марка</th><th>Контекст исходного типа</th><th>Комментарий</th><th>Статус</th></tr></thead>
+        <tbody>
+        {% for match in matches %}
+        <tr><th scope="row"><a href="{% url 'warehouse:grade_match_edit' match.pk %}">{{ match.source_grade }}</a></th>
+            <td>{{ match.target_mark }}</td><td>{{ match.source_type|default:"—" }}</td>
+            <td class="text-break">{{ match.comment|default:"—" }}</td>
+            <td>{% if match.is_active %}Действует{% else %}В архиве{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-body-secondary">Соответствия не найдены.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>

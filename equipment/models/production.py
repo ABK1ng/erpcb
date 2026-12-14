@@ -1,11 +1,14 @@
 from django.core.exceptions import ValidationError
 from django.db import models, router
 
+from core.icons import Icon, icon_constraint, icon_field, resolve_icon
+
 
 class ProductionArea(models.Model):
     code = models.SlugField('код', max_length=50, unique=True)
     name = models.CharField('наименование', max_length=150)
     description = models.TextField('описание', blank=True)
+    icon = icon_field()
     display_order = models.PositiveIntegerField('порядок отображения', default=0)
     is_active = models.BooleanField('активен', default=True)
 
@@ -14,9 +17,14 @@ class ProductionArea(models.Model):
         verbose_name = 'Производственный участок'
         verbose_name_plural = 'Производственные участки'
         default_permissions = ()
+        constraints = [icon_constraint('equipment_area_icon_allowed')]
 
     def __str__(self):
         return self.name
+
+    @property
+    def display_icon(self):
+        return resolve_icon(self.icon, fallback=Icon.TOOLS)
 
     def clean(self):
         super().clean()

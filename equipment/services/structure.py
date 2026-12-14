@@ -8,11 +8,13 @@ from .exceptions import InvalidStructure
 class _AssemblyTree:
     """Индекс дерева версии с обходом от корней к листьям."""
 
-    def __init__(self, version_id):
+    def __init__(self, version_id=None, *, nodes=None):
         self.nodes = {}
         self.children = defaultdict(list)
         self.quantities = {None: 1}
-        for node in AssemblyUnit.objects.filter(version_id=version_id):
+        if nodes is None:
+            nodes = AssemblyUnit.objects.filter(version_id=version_id)
+        for node in nodes:
             self.nodes[node.pk] = node
             self.children[node.parent_id].append(node.pk)
 

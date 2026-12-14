@@ -1,0 +1,8 @@
+<div data-photo-field>
+    {% if equipment.photo %}
+    <img class="equipment-photo-preview rounded mb-2" src="{% url 'equipment:photo' equipment.pk 'thumbnail' %}?v={{ equipment.updated_at|date:'Uu' }}" alt="Текущая фотография" data-current-photo>
+    {% endif %}
+    <img class="equipment-photo-preview rounded mb-2" alt="Предварительный просмотр" data-photo-preview hidden>
+    {{ field }}
+    <div class="form-text">{{ field.help_text }}</div>
+</div>

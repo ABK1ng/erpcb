@@ -4,12 +4,15 @@ from django.db import models
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 
+from core.icons import Icon, icon_constraint, icon_field, resolve_icon
+
 from ..permissions import EQUIPMENT_PERMISSIONS
 
 
 class EquipmentCategory(models.Model):
     name = models.CharField('наименование', max_length=150, unique=True)
     description = models.TextField('описание', blank=True)
+    icon = icon_field()
     is_active = models.BooleanField('активна', default=True)
     created_at = models.DateTimeField('создана', auto_now_add=True)
     updated_at = models.DateTimeField('изменена', auto_now=True)
@@ -19,13 +22,21 @@ class EquipmentCategory(models.Model):
         verbose_name = 'Категория оборудования'
         verbose_name_plural = 'Категории оборудования'
         default_permissions = ()
+        constraints = [icon_constraint('equipment_category_icon_allowed')]
 
     def __str__(self):
         return self.name
 
+    @property
+    def display_icon(self):
+        return resolve_icon(self.icon, fallback=Icon.CATEGORY)
+
 
 class Equipment(models.Model):
     name = models.CharField('наименование модели', max_length=150, unique=True)
+    icon = icon_field()
+    photo = models.FileField('фотография', upload_to='equipment/photos/', blank=True, editable=False)
+    photo_thumbnail = models.FileField('миниатюра', upload_to='equipment/photos/', blank=True, editable=False)
     category = models.ForeignKey(
         EquipmentCategory, verbose_name='категория', on_delete=models.PROTECT,
         related_name='equipment',
@@ -47,9 +58,14 @@ class Equipment(models.Model):
         verbose_name_plural = 'Оборудование'
         default_permissions = ()
         permissions = EQUIPMENT_PERMISSIONS
+        constraints = [icon_constraint('equipment_icon_allowed')]
 
     def __str__(self):
         return self.name
+
+    @property
+    def display_icon(self):
+        return resolve_icon(self.icon, self.category.icon)
 
     @property
     def approved_version(self):

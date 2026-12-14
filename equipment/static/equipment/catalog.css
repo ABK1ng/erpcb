@@ -125,3 +125,12 @@
         grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
     }
 }
+.equipment-catalog-photo {
+    object-fit: cover;
+}
+
+.equipment-photo-preview {
+    max-width: 100%;
+    max-height: 10rem;
+    object-fit: contain;
+}

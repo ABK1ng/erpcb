@@ -9,8 +9,8 @@ from custom_user.models import Employment
 
 from .models import EquipmentVersion
 from .permissions import (
-    APPROVE, ARCHIVE, ASSIGN_DESIGNER, DELETE_ALL, DELETE_OWN, DESIGNER,
-    EDIT_ALL, EDIT_ASSIGNED, RETURN, ROLE_MARKERS, ROLE_PERMISSIONS, SUBMIT,
+    APPROVE, ARCHIVE, ASSIGN_DESIGNER, COPY_TEMPLATES, CREATE_TEMPLATES, DELETE_ALL, DELETE_OWN, DESIGNER,
+    EDIT_ALL, EDIT_ASSIGNED, RETURN, ROLE_MARKERS, ROLE_PERMISSIONS, SUBMIT, VIEW_TEMPLATES,
 )
 from .services.exceptions import EquipmentServiceError
 
@@ -107,8 +107,8 @@ class EquipmentAccess:
         if not self.can_edit_equipment(equipment):
             raise PermissionDenied('Недостаточно прав на редактирование этого шаблона.')
 
-    def allows_version(self, action, version):
-        if action in _VERSION_STATUSES and version.status != _VERSION_STATUSES[action]:
+    def allows_version(self, action, version, *, check_status=True):
+        if check_status and action in _VERSION_STATUSES and version.status != _VERSION_STATUSES[action]:
             return False
         if action == EDIT_ASSIGNED:
             return self.can_edit_equipment(version.equipment)
@@ -121,6 +121,21 @@ class EquipmentAccess:
     def require_version(self, action, version):
         if not self.allows_version(action, version):
             raise PermissionDenied('Действие недоступно для этой версии оборудования.')
+
+    def can_create_version(self, version, *, check_status=True):
+        return ((not check_status or version.status == _STATUS.APPROVED) and self.allows(COPY_TEMPLATES)
+                and self.allows(VIEW_TEMPLATES) and self.can_edit_equipment(version.equipment))
+
+    def require_excel_import(self, mode, version=None):
+        if mode == 'create' and version is None:
+            self.require(CREATE_TEMPLATES)
+        elif mode == 'replace' and version is not None:
+            self.require(VIEW_TEMPLATES)
+            self.require_version(EDIT_ASSIGNED, version)
+        elif mode == 'new-version' and version is not None and self.can_create_version(version):
+            return
+        else:
+            raise PermissionDenied('Импорт недоступен для этой версии оборудования.')
 
     def initial_responsible(self, requested_id, *, default):
         if requested_id is default:

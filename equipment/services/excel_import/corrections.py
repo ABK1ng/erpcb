@@ -17,6 +17,7 @@ class PositionCorrection:
     goods_nomenclature_id: int | None = None
     metal_nomenclature_id: int | None = None
     parent_row: int | None = None
+    unlinked: bool | None = None
 
     def as_data(self):
         data = {key: value for key, value in asdict(self).items() if key != 'row' and value is not None}
@@ -56,10 +57,11 @@ def _valid_correction(correction):
             PositionType.ASSEMBLY, PositionType.PART, PositionType.PURCHASED,
         ))
         and all(value is None or type(value) is bool
-                for value in (correction.requires_rework, correction.excluded))
+                for value in (correction.requires_rework, correction.excluded, correction.unlinked))
         and (correction.quantity is None or type(correction.quantity) in (int, str, Decimal))
         and (correction.unit is None or isinstance(correction.unit, str))
         and all(pk is None or (type(pk) is int and pk > 0) for pk in ids)
         and (parent is None or (type(parent) is int and parent >= 0))
         and not (correction.goods_nomenclature_id and correction.metal_nomenclature_id)
+        and not (correction.unlinked and (correction.goods_nomenclature_id or correction.metal_nomenclature_id))
     )

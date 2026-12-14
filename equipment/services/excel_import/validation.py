@@ -7,12 +7,11 @@ from django.core.exceptions import PermissionDenied
 
 from equipment.access import EquipmentAccess
 from equipment.models import AssemblyUnit, Part, ProductionArea
-from equipment.permissions import CREATE_TEMPLATES
 from warehouse.models import GoodsKind
 
-from .classifier import PositionType, classify, has_production_work, marked_for_deletion, operation_tokens
+from .classifier import PositionType, automatic_branches, classify, has_production_work, marked_for_deletion, operation_tokens
 from .corrections import PositionCorrection, index_corrections
-from .matching import MetalDescription, _Catalog, describe_metal
+from .matching import MetalDescription, _Catalog, material_label
 from .parser import Diagnostic, SourceRow, WorkbookError, WorkbookRows, normalized, read_workbook
 from .structure import resolve_structure
 
@@ -39,6 +38,10 @@ class Position:
     depth: int = 1
     requires_rework: bool = False
     correction: PositionCorrection | None = None
+    match_method: str = ''
+    match_rule_id: int | None = None
+    unknown_mark: bool = False
+    purchase_group: bool = False
 
     @property
     def number(self):
@@ -46,7 +49,11 @@ class Position:
 
     @property
     def is_assembly(self):
-        return self.kind == PositionType.ASSEMBLY or self.requires_rework
+        return self.kind == PositionType.ASSEMBLY or self.wraps_purchase
+
+    @property
+    def wraps_purchase(self):
+        return self.requires_rework or self.purchase_group
 
 
 @dataclass(frozen=True)
@@ -54,6 +61,7 @@ class PurchasedDescendant:
     source: SourceRow
     purchased_number: str
     purchased_row: int
+    reason: str = 'purchased'
 
 
 @dataclass(frozen=True)
@@ -102,7 +110,7 @@ class ImportAnalysis:
             'parts': types[PositionType.PART],
             'purchased': types[PositionType.PURCHASED],
             'operations': sum(len(position.operations) for position in self.positions),
-            'max_depth': max((position.depth + position.requires_rework
+            'max_depth': max((position.depth + position.wraps_purchase
                               for position in self.positions), default=0),
             'matched_materials': matched,
             'unlinked_materials': types[PositionType.PART] - matched,
@@ -182,7 +190,8 @@ def _manual_nomenclature(correction, kind, catalog, unit, warn, error):
     return 'goods', pk
 
 
-def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *, rework):
+def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *,
+                   rework, purchase_group=False, promoted=None):
     unit_text = row.unit if correction.unit is None else correction.unit
     unit = _UNITS.get(normalized(unit_text).rstrip('.'), '')
     if kind == PositionType.PURCHASED and not unit_text.strip():
@@ -193,13 +202,14 @@ def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *
             error('invalid_correction_unit', 'Выберите штуки, метры или килограммы.')
     if kind in (PositionType.ASSEMBLY, PositionType.PART) and unit_text.strip() and unit != 'pcs':
         error('invalid_count_unit', 'Для узла или детали количество должно быть указано в штуках.')
-    if rework and unit != GoodsKind.Unit.PCS:
-        error('invalid_rework_unit', 'Количество покупного изделия с доработкой должно быть указано в штуках.')
+    wraps_purchase = rework or purchase_group
+    if wraps_purchase and unit != GoodsKind.Unit.PCS:
+        error('invalid_rework_unit', 'Количество покупного изделия внутри узла должно быть указано в штуках.')
     value = row.quantity if correction.quantity is None else correction.quantity
-    quantity = _quantity(value, PositionType.ASSEMBLY if rework else kind, unit, error)
+    quantity = _quantity(value, PositionType.ASSEMBLY if wraps_purchase else kind, unit, error)
 
     operations = []
-    operation_target = rework or kind in (PositionType.ASSEMBLY, PositionType.PART)
+    operation_target = wraps_purchase or kind in (PositionType.ASSEMBLY, PositionType.PART)
     if correction.area_id is not None:
         if correction.area_id not in areas.values() or not operation_target:
             error('invalid_operation_area', 'Для операции выберите существующий действующий участок.')
@@ -207,28 +217,46 @@ def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *
             description = 'Доработка покупного изделия' if rework else ' '.join(row.work.split())
             operations.append((correction.area_id, description))
     else:
-        for token, code in operation_tokens(row.work):
+        tokens = operation_tokens(row.work)
+        if promoted and not any(normalized(token) == normalized(promoted[0]) for token, _ in tokens):
+            tokens.append(promoted)
+        for token, code in tokens:
             if code not in areas:
                 warn('unknown_operation', f'Нет сопоставления с действующим участком: {token}.')
             elif operation_target:
                 description = 'Сборка пневматики' if normalized(token) == 'пневматика' else token
-                operations.append((areas[code], description))
+                if (areas[code], description) not in operations:
+                    operations.append((areas[code], description))
     if rework and not operations:
         error('missing_rework_operation', 'Укажите действующий участок для доработки покупного изделия.')
 
     metal, consumption, nomenclature_id, nomenclature_type = None, None, None, ''
+    method, rule, unknown_mark, material_name = '', None, False, ''
     if kind == PositionType.PART:
-        metal = describe_metal(row.material)
+        metal = catalog.describe(row.material)
+        material_name = material_label(row.material, metal)
+        unknown_mark = catalog.unknown_mark(metal)
         consumption = _consumption(row, warn)
-    if correction.goods_nomenclature_id or correction.metal_nomenclature_id:
+    if correction.unlinked and kind in (PositionType.PART, PositionType.PURCHASED):
+        if kind == PositionType.PART:
+            warn('unlinked_material', f'Материал оставлен без складской привязки: {material_name}.' if material_name else
+                 'Материал оставлен без складской привязки.')
+        else:
+            warn('unlinked_component', 'Комплектующее оставлено без складской привязки.')
+    elif correction.goods_nomenclature_id or correction.metal_nomenclature_id:
         nomenclature_type, nomenclature_id = _manual_nomenclature(correction, kind, catalog, unit, warn, error)
+        if nomenclature_id:
+            method = 'manual'
     elif kind == PositionType.PART:
-        matches = catalog.material(row.material, metal)
+        matches, rule = catalog.material_matches(row.material, metal)
         if len(matches) == 1:
             nomenclature_type, nomenclature_id, _ = matches[0]
+            method = 'alias' if rule else 'direct'
         else:
+            method = 'ambiguous' if matches else ''
+            warning = 'Найдено несколько складских материалов' if matches else 'Складской материал не найден'
             warn('ambiguous_material' if matches else 'unlinked_material',
-                 'Найдено несколько складских материалов.' if matches else 'Складской материал не найден.')
+                 f'{warning}: {material_name}.' if material_name else f'{warning}.')
     elif kind == PositionType.PURCHASED:
         matches = catalog.purchased(row.name, row.drawing)
         compatible = [pk for pk, goods_unit in matches if unit == goods_unit]
@@ -236,7 +264,9 @@ def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *
             warn('component_unit', 'Единица количества не подтверждена или расходится со складской.')
         if len(compatible) == 1:
             nomenclature_type, nomenclature_id = 'goods', compatible[0]
+            method = 'direct'
         elif len(compatible) > 1 or (not unit and len(matches) > 1):
+            method = 'ambiguous'
             warn('ambiguous_component', 'Найдено несколько складских комплектующих.')
         elif not matches:
             warn('unlinked_component', 'Складское комплектующее не найдено.')
@@ -244,7 +274,7 @@ def _make_position(row, kind, correction, parent, areas, catalog, warn, error, *
         row, kind, quantity, unit, tuple(operations), metal, nomenclature_type,
         nomenclature_id, consumption, 'm' if consumption is not None else '',
         parent.source.row if parent else None, parent.number if parent else '',
-        parent.depth + 1 if parent else 1, rework, correction,
+        parent.depth + 1 if parent else 1, rework, correction, method, rule, unknown_mark, purchase_group,
     )
 
 
@@ -292,6 +322,7 @@ def _analyze_rows(workbook, *, owner_id, quantity_basis='', length_unit='', corr
     ordered, parent_rows, structural_errors = resolve_structure(rows, edits, excluded)
     errors.extend(structural_errors)
     parents = {parent for pk, parent in parent_rows.items() if pk not in excluded}
+    automatic, internal, promoted = automatic_branches(rows, parent_rows, excluded, edits)
     work_below = _work_in_descendants(ordered, rows, parent_rows, excluded, edits)
     areas = dict(ProductionArea.objects.filter(is_active=True).values_list('code', 'pk'))
     catalog = _Catalog()
@@ -310,6 +341,11 @@ def _analyze_rows(workbook, *, owner_id, quantity_basis='', length_unit='', corr
                 errors.append(Diagnostic(code, message, row.row, row.number))
 
             parent_key = parent_rows[pk]
+            if pk in internal:
+                root = internal[pk]
+                purchased_descendants.append(PurchasedDescendant(row, rows[root].number.strip(), root,
+                                                                  'cylinder_internal'))
+                continue
             if parent_key in purchased_branches:
                 purchased_row = purchased_branches[parent_key]
                 purchased_branches[pk] = purchased_row
@@ -322,23 +358,26 @@ def _analyze_rows(workbook, *, owner_id, quantity_basis='', length_unit='', corr
                 continue
             parent = by_row.get(parent_key)
             inferred = classify(row, has_children=pk in parents)
+            inferred, automatic_rework, purchase_group = automatic.get(pk, (inferred, False, False))
             kind = PositionType(correction.kind) if correction.kind is not None else inferred
             if correction.kind is None and correction.requires_rework is not None:
                 kind = PositionType.PURCHASED
-            rework = kind == PositionType.PURCHASED and correction.requires_rework is True
+            rework = kind == PositionType.PURCHASED and (
+                correction.requires_rework is True or (correction.requires_rework is None and automatic_rework)
+            )
             if correction.requires_rework is not None and kind != PositionType.PURCHASED:
                 error('invalid_rework_type', 'Признак доработки применяется только к покупному изделию.')
             if kind == PositionType.PURCHASED:
                 work = row if has_production_work(row) else work_below.get(pk)
                 needs_decision = (work is not None or (pk in parents and inferred != PositionType.PURCHASED))
-                if not rework and correction.requires_rework is None and needs_decision:
+                if not (rework or purchase_group) and correction.requires_rework is None and needs_decision and pk not in automatic:
                     message = ('Подтвердите закупку целиком или доработку для позиции с дочерним составом.'
                                if work is None else
                                f'Работа по покупному изделию или его составу указана в строке {work.row}, '
                                f'позиция {work.number}. Требуется решение о доработке.')
                     warn('purchase_requires_review', message)
                     kind = PositionType.MANUAL
-                elif not rework:
+                elif not (rework or purchase_group):
                     purchased_branches[pk] = pk
             if kind == PositionType.MANUAL:
                 error('manual_classification', 'Тип позиции требует ручной классификации.')
@@ -347,14 +386,17 @@ def _analyze_rows(workbook, *, owner_id, quantity_basis='', length_unit='', corr
                       'Уточните, куда входит дочерняя позиция.')
             if parent and not parent.is_assembly:
                 error('nonassembly_parent', f'Родительская позиция {parent.number} не определена как сборочный узел.')
-            if not row.name.strip():
+            if not row.name.strip() and not (
+                kind == PositionType.PURCHASED and not (rework or purchase_group) and row.drawing.strip()
+            ):
                 error('missing_name', 'Не указано наименование позиции.')
-            if rework or kind in (PositionType.PART, PositionType.ASSEMBLY):
+            if rework or purchase_group or kind in (PositionType.PART, PositionType.ASSEMBLY):
                 model = Part if kind == PositionType.PART else AssemblyUnit
                 for field, value in (('name', row.name), ('drawing_number', row.drawing)):
                     if len(value.strip()) > model._meta.get_field(field).max_length:
                         error('field_length', 'Наименование или обозначение превышает допустимую длину.')
-            position = _make_position(row, kind, correction, parent, areas, catalog, warn, error, rework=rework)
+            position = _make_position(row, kind, correction, parent, areas, catalog, warn, error,
+                                      rework=rework, purchase_group=purchase_group, promoted=promoted.get(pk))
             positions.append(position)
             by_row[pk] = position
     omitted = excluded | {entry.source.row for entry in purchased_descendants}
@@ -371,17 +413,17 @@ def _analyze_rows(workbook, *, owner_id, quantity_basis='', length_unit='', corr
     )
 
 
-def _require_import_access(actor, analysis=None):
+def _require_import_access(actor, analysis=None, *, mode='create', version=None):
     access = EquipmentAccess.for_user(actor)
-    access.require(CREATE_TEMPLATES)
+    access.require_excel_import(mode, version)
     if analysis is not None and (not isinstance(analysis, ImportAnalysis) or analysis.owner_id != access.user_id):
         raise PermissionDenied('Результат анализа доступен сотруднику, который его создал.')
     return access
 
 
-def analyze_excel(file, *, filename, actor, quantity_basis='', length_unit='', corrections=()):
+def analyze_excel(file, *, filename, actor, quantity_basis='', length_unit='', corrections=(), mode='create', version=None):
     """Проанализировать производственный отчёт; запросы к справочникам выполняются только на чтение."""
-    access = _require_import_access(actor)
+    access = _require_import_access(actor, mode=mode, version=version)
     try:
         workbook = read_workbook(file, filename=filename)
     except WorkbookError as exc:
@@ -392,9 +434,9 @@ def analyze_excel(file, *, filename, actor, quantity_basis='', length_unit='', c
     )
 
 
-def reanalyze_excel(analysis, *, corrections, actor):
+def reanalyze_excel(analysis, *, corrections, actor, mode='create', version=None):
     """Повторить анализ исходных строк с полным актуальным набором исправлений."""
-    _require_import_access(actor, analysis)
+    _require_import_access(actor, analysis, mode=mode, version=version)
     if analysis.workbook is None:
         return analysis
     return _analyze_rows(analysis.workbook, owner_id=analysis.owner_id, corrections=corrections)
