@@ -74,7 +74,7 @@ def _snapshot(access):
         'day': day.isoformat(), 'shift_kind': bounds['kind'] if bounds else '',
         'shift_id': shift.pk if shift else None, 'shift_end': _clock_value(bounds['limit']) if bounds else '',
         'can_start_overtime': can_start_overtime,
-    }, day, weekend, overtime
+    }, day, weekend, overtime, bool(regular_end)
 
 
 def _unavailable(task, rows, permitted, snapshot, weekend_ids):
@@ -94,14 +94,16 @@ def _unavailable(task, rows, permitted, snapshot, weekend_ids):
 
 
 def _context(actor, access):
-    snapshot, day, weekend, overtime = _snapshot(access)
+    snapshot, day, weekend, overtime, working_day = _snapshot(access)
     orders = list(access.filter_orders(category='own_tasks').select_related('warehouse_order').annotate(
         has_inspection=Exists(Inspection.objects.filter(order_id=OuterRef('pk'))),
     ).order_by('warehouse_order__number', 'pk'))
     orders_by_id = {order.pk: order for order in orders}
+    plans = DailyAssignment.objects.filter(assignment_id=OuterRef('pk'))
+    plans = plans.filter(date__lte=day) if working_day else plans.filter(date=day)
     assignments = {a.task_id: a for a in access.own_assignments().filter(task__order_id__in=orders_by_id).annotate(
         started=Exists(WorkInterval.objects.filter(assignment_id=OuterRef('pk'), user_id=access.user_id)),
-        daily=Exists(DailyAssignment.objects.filter(assignment_id=OuterRef('pk'), date__lte=day)),
+        daily=Exists(plans),
     )}
     readiness, permitted = {}, set()
     for order in orders:

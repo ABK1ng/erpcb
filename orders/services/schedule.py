@@ -5,6 +5,7 @@ from functools import wraps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from orders.models import CalendarException, ExtraShift, ShiftAssignment, TimeKind, WorkInterval
@@ -31,11 +32,14 @@ def at(day, clock):
     return datetime.combine(day, clock, timezone.get_default_timezone())
 
 
-def regular_end(day):
-    exception = CalendarException.objects.filter(date=day).first()
+def regular_end_from_exception(day, exception):
     if exception:
         return at(day, exception.shift_end or END) if exception.working else None
     return at(day, END) if day.weekday() < 5 else None
+
+
+def regular_end(day):
+    return regular_end_from_exception(day, CalendarException.objects.filter(date=day).first())
 
 
 @concurrency_errors
@@ -47,8 +51,11 @@ def set_calendar_day(*, actor, day, working, shift_end=None, reason=''):
     if shift_end is not None and (not working or not at(day, START) < at(day, shift_end) <= at(day, END)):
         raise OrderServiceError('Проверьте окончание сокращённой смены.')
     begin = at(day, time.min)
-    bounds = dict(start__gte=begin, start__lt=begin + timedelta(days=1))
-    if ExtraShift.objects.filter(**bounds).exists() or WorkInterval.objects.filter(**bounds).exists():
+    finish = begin + timedelta(days=1)
+    active_intervals = WorkInterval.objects.filter(start__lt=finish).filter(
+        Q(end__gt=begin) | Q(end=None) & (Q(limit=None) | Q(limit__gt=begin)),
+    )
+    if ExtraShift.objects.filter(start__lt=finish, end__gt=begin).exists() or active_intervals.exists():
         raise OrderServiceError('На дату уже назначены смены или начат учёт.')
     return CalendarException.objects.update_or_create(
         date=day, defaults=dict(working=working, shift_end=shift_end, reason=reason),
@@ -159,6 +166,8 @@ def _breaks(day, start, end, breaks):
 @concurrency_errors
 @transaction.atomic
 def assign_weekend(*, actor, order_id, expected_revision, day, start, end, user_ids, task_ids, breaks=None):
+    from .notifications import publish
+
     access = OrderAccess.for_user(actor)
     order = lock_order(order_id, expected_revision, access)
     access.require_locked('manage_tasks', order)
@@ -181,10 +190,14 @@ def assign_weekend(*, actor, order_id, expected_revision, day, start, end, user_
         shift = ExtraShift.objects.create(user_id=user_id, created_by=actor, kind=TimeKind.WEEKEND,
                                           start=begin, end=finish, breaks=pauses)
         member = order.members.get(user_id=user_id, left_at=None)
+        added = 0
         for task_id in sorted(tasks):
-            assignment, _ = member.assignments.get_or_create(task_id=task_id)
+            assignment, created = member.assignments.get_or_create(task_id=task_id)
+            added += created
             ShiftAssignment.objects.create(shift=shift, assignment=assignment)
-        event(order, actor, 'weekend_assigned', {}, {'shift': shift.pk, 'tasks': sorted(tasks)})
+        record = event(order, actor, 'weekend_assigned', {}, {'shift': shift.pk, 'tasks': sorted(tasks)})
+        if added:
+            publish(order, 'tasks-assigned', f'event:{record.pk}', [user_id], f'Новых назначений: {added}.')
     return order
 
 

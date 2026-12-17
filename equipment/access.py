@@ -57,6 +57,7 @@ class EquipmentAccess:
     user_id: int | None = None
     permissions: frozenset[str] = frozenset()
     roles: frozenset[str] = frozenset()
+    is_superuser: bool = False
 
     @classmethod
     def for_user(cls, user):
@@ -66,10 +67,7 @@ class EquipmentAccess:
         if account is None:
             return cls()
 
-        employments = Employment.objects.filter(user_id=user.pk)
         current = _current_employments().filter(user_id=user.pk)
-        if account['is_superuser'] and not employments.exists():
-            return cls(user.pk, frozenset().union(*ROLE_PERMISSIONS.values()))
 
         group_ids = current.order_by().values('positions__group_id')
         grants = Group.permissions.through.objects.filter(
@@ -87,9 +85,9 @@ class EquipmentAccess:
                 role, = group_roles
                 roles.add(role)
                 permissions.update(grants & ROLE_PERMISSIONS[role])
-        if account['is_superuser'] and current.exists():
+        if account['is_superuser']:
             permissions = frozenset().union(*ROLE_PERMISSIONS.values())
-        return cls(user.pk, frozenset(permissions), frozenset(roles))
+        return cls(user.pk, frozenset(permissions), frozenset(roles), account['is_superuser'])
 
     def allows(self, permission):
         return permission in self.permissions

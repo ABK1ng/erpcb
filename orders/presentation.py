@@ -13,6 +13,7 @@ from orders.models import ExternalProcessing, Inspection, OrderOperation, OrderP
 from orders.services.components import component_allocation_status
 from orders.services.inspection import _unfinished_work, readiness_blockers
 from orders.services.materials import order_materials
+from orders.services.planning import PLAN_ACTION
 from orders.services.schedule import at
 
 
@@ -80,7 +81,7 @@ EVENTS = {
     'team': {'members_added': 'Сотрудники добавлены в команду', 'members_removed': 'Сотрудники выведены из команды'},
     'readiness': {'external_processing': 'Состояние сторонней обработки изменено'},
     'material_report': {'allocate_component': 'Распределены комплектующие'},
-    'planning': {'daily_plan_changed': 'Изменён ежедневный план'},
+    'planning': {'daily_plan_changed': 'Изменён ежедневный план', PLAN_ACTION: 'Изменены плановые сроки'},
     'inspection': {
         'inspection_submitted': 'Заказ передан в ОТК', 'inspection_started': 'Проверка начата',
         'inspection_remark': 'Добавлено замечание ОТК', 'inspection_remark_confirmed': 'Устранение замечания подтверждено',
@@ -88,6 +89,7 @@ EVENTS = {
     },
 }
 EVENT_FIELDS = {'customer': 'Заказчик', 'planned_shipping': 'План отгрузки', 'notes': 'Примечание',
+                'planned_start': 'Плановое начало', 'planned_end': 'Плановое окончание',
                 'purpose': 'Назначение', 'status': 'Статус', 'reason': 'Причина',
                 'permission': 'Допуск', 'quantity': 'Количество', 'decision': 'Решение'}
 
@@ -259,6 +261,8 @@ def _history(request, access, order, rights, readiness):
         fields.update(('customer', 'planned_shipping'))
     if 'edit' in rights:
         fields.update(('notes', 'reason'))
+    if 'planning' in rights:
+        fields.update(('planned_start', 'planned_end'))
     if 'team' in rights:
         events = events.select_related('author')
     page = _page(request, events)
@@ -282,7 +286,10 @@ def _history(request, access, order, rights, readiness):
             if translations:
                 before, after = translations.get(before), translations.get(after)
             changes.append((field_label, before, after))
-        rows.append((event.occurred_at, labels[event.action], event.author if 'team' in rights else None, changes))
+        label = labels[event.action]
+        if event.action == PLAN_ACTION:
+            label = f'{label} · {event.after["label"]}'
+        rows.append((event.occurred_at, label, event.author if 'team' in rights else None, changes))
     return {'page': page, 'history_rows': rows}
 
 

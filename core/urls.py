@@ -30,4 +30,5 @@ urlpatterns = [
     path('warehouse/', include('warehouse.urls')),
     path('equipment/', include('equipment.urls')),
     path('orders/', include('orders.urls')),
+    path('notifications/', include('notifications.urls')),
 ]

@@ -7,7 +7,7 @@ from django.dispatch import receiver
 class OrderQuerySet(models.QuerySet):
     def update(self, **kwargs):
         if set(kwargs) & set((*self.model.service_fields, *self.model.fixed_fields, 'technical_data',
-                             'version', 'warehouse_order', 'created_by')):
+                             'version', 'warehouse_order', 'created_by', 'chat')):
             raise ValidationError('Изменяйте состояние заказа через сервис orders.')
         return super().update(**kwargs)
 

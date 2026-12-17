@@ -158,6 +158,11 @@ class EquipmentAccessTests(TestCase):
         self.draft.refresh_from_db()
         self.assertEqual(self.draft.revision, 1)
         Employment.objects.create(user=root, hire_date=date(2020, 1, 1), termination_date=date(2025, 1, 1))
+        access = EquipmentAccess.for_user(root)
+        self.assertTrue(access.allows(VIEW_TEMPLATES))
+        self.assertFalse(access.roles)
+        root.is_active = False
+        root.save(update_fields=['is_active'])
         self.assertFalse(EquipmentAccess.for_user(root).allows(VIEW_TEMPLATES))
 
     def test_deputy_can_delete_composition_but_cannot_delete_own_draft(self):

@@ -13,11 +13,20 @@
         <span><strong>План отгрузки</strong> {{ order.planned_shipping|date:'d.m.Y'|default:'Не назначен' }}</span>
         {% endif %}
     </div>
-    {% if 'edit' in rights or 'release' in rights or 'convert_to_stock' in rights %}
+    {% if 'edit' in rights or 'release' in rights or 'convert_to_stock' in rights or 'chat' in rights and order.chat_id or 'export' in rights %}
     <div class="d-flex flex-wrap gap-2 mt-2">
         {% if 'edit' in rights %}<a class="btn btn-sm btn-outline-secondary" data-order-command href="{% url 'orders:edit' order.pk %}"><i class="ti ti-edit" aria-hidden="true"></i> Редактировать</a>{% endif %}
         {% if 'release' in rights %}<a class="btn btn-sm btn-primary" data-order-command href="{% url 'orders:release' order.pk %}">Разрешить производство</a>{% endif %}
         {% if 'convert_to_stock' in rights %}<a class="btn btn-sm btn-outline-secondary" data-order-command href="{% url 'orders:convert_to_stock' order.pk %}">Перевести на склад</a>{% endif %}
+        {% if 'chat' in rights and order.chat_id %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'project_chats:detail' order.chat_id %}"><i class="ti ti-messages" aria-hidden="true"></i> Открыть чат заказа</a>{% endif %}
+        {% if 'export' in rights %}
+        <form action="{% url 'orders:export_excel' order.pk %}" method="get" data-order-export>
+            <button class="btn btn-sm btn-outline-success" type="submit">
+                <i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Экспорт в Excel
+            </button>
+            <div class="text-danger small mt-1" role="alert" data-order-export-error hidden></div>
+        </form>
+        {% endif %}
     </div>
     {% endif %}
 </header>

@@ -85,10 +85,9 @@ def correct_time(*, actor, order_id, expected_revision, interval_id, start, end,
         # Закрытые записи до 5.3 не имели графика.
         lower, upper = at(day, time.min), at(day, time.max)
     latest = min(upper, timezone.now())
-    if interval.assignment.task.is_rework:
-        member = interval.assignment.member
-        lower = max(lower, member.joined_at, order.released_at or lower)
-        latest = min(latest, member.left_at or latest)
+    member = interval.assignment.member
+    lower = max(lower, member.joined_at, order.released_at or lower)
+    latest = min(latest, member.left_at or latest)
     if not lower <= start < end <= latest:
         raise OrderServiceError('Укажите прошедший интервал в пределах исходной смены.')
     correction = _log_time(interval, actor, start, end, reason, approximate)

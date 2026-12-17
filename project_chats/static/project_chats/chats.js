@@ -1,13 +1,14 @@
 (() => {
-    const badge = document.querySelector("#profile-unread-count");
+    const badge = document.querySelector("#profile-menu-unread-count");
     if (!badge) return;
 
-    const menuBadge = document.querySelector("#profile-menu-unread-count");
+    const indicator = document.querySelector("#profile-unread-indicator");
+    const notificationBadge = document.querySelector("[data-notification-count]");
     const status = document.querySelector("#profile-unread-status");
     const chatBadges = document.querySelectorAll("[data-chat-unread]");
     const history = document.querySelector("#chat-history");
     const composer = document.querySelector(".chat-composer");
-    const csrfToken = composer?.elements.namedItem("csrfmiddlewaretoken");
+    const readOnlyNotice = document.querySelector("#chat-read-only");
     let acknowledgedId;
     let refreshTimer;
     let refreshInProgress = false;
@@ -86,7 +87,12 @@
         const next = fragment.querySelector(".chat-feed");
         const current = history.querySelector(".chat-feed");
         if (!next) return false;
-        if (!fromSend && BigInt(next.dataset.latestId) <= BigInt(current.dataset.latestId)) return false;
+        const becameReadOnly = next.hasAttribute("data-read-only") && !current.hasAttribute("data-read-only");
+        if (becameReadOnly) {
+            composer?.remove();
+            if (readOnlyNotice) readOnlyNotice.hidden = false;
+        }
+        if (!fromSend && !becameReadOnly && BigInt(next.dataset.latestId) <= BigInt(current.dataset.latestId)) return false;
 
         current.replaceWith(next);
         scrollToLatest();
@@ -106,7 +112,7 @@
         const { total, chats } = await response.json();
         const previous = badge.textContent;
         renderCount(badge, total);
-        renderCount(menuBadge, total);
+        indicator.hidden = total === 0 && notificationBadge.hidden;
         if (String(total) !== previous) {
             status.textContent = total ? `Непрочитанных сообщений: ${total}` : "Непрочитанных сообщений нет";
         }
@@ -134,7 +140,7 @@
 
         const response = await fetch(history.dataset.readUrl, {
             method: "POST",
-            headers: { "X-CSRFToken": csrfToken.value },
+            headers: { "X-CSRFToken": history.dataset.csrfToken },
             body: new URLSearchParams({ message_id: messageId }),
         });
         if (response.status === 204) acknowledgedId = messageId;
@@ -162,7 +168,7 @@
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh();
     });
-    badge.closest(".topbar-user").addEventListener("shown.bs.dropdown", () => refresh(false));
+    indicator.closest(".topbar-user").addEventListener("shown.bs.dropdown", () => refresh(false));
     if (history) refresh(false);
     else refreshTimer = window.setTimeout(refresh, 5000);
 })();

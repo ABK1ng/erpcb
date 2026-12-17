@@ -39,4 +39,8 @@ def values(order, fields):
 
 
 def event(order, actor, action, before, after):
-    return OrderEvent.objects.create(order=order, author=actor, action=action, before=before, after=after)
+    from .notifications import publish_order_event
+
+    record = OrderEvent.objects.create(order=order, author=actor, action=action, before=before, after=after)
+    publish_order_event(record, order)
+    return record

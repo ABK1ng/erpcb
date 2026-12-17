@@ -11,11 +11,13 @@ from django.utils import timezone
 from orders.management_queries import employee_name
 from orders.models import (
     DailyAssignment, ExternalProcessing, OrderEvent, OrderMember, OrderOperation, PlanStage, ProductionOrder,
-    ResultCorrection, TimeKind, WorkInterval, WorkResult, WorkTask,
+    TimeKind, WorkInterval, WorkTask,
 )
 from orders.services.access import active_employments, internal_links
 from orders.services.inspection import readiness_blockers
 from orders.services.materials import material_deficits
+from orders.services.planning import outside_order
+from orders.services.production_dates import ProductionDates, operation_movements
 from orders.services.readiness import _operation_rows, _percent, readiness_overview
 from orders.services.schedule import at, break_end, local
 from orders.services.work_time import measured_intervals
@@ -86,19 +88,8 @@ def _dated_totals(query, field, expression, start, end, *, operation=None):
 
 def production_history(order_ids, begin, finish, *, area_id=None, cumulative=False):
     """Дельты выпуска по датам факта. Корректировки отражаются на дату внесения."""
-    operations = OrderOperation.objects.filter(position__order_id__in=order_ids)
-    if area_id:
-        operations = operations.filter(area_id=area_id)
-    internal = operations.filter(external_processing__isnull=True).exclude(area__code='outsourcing')
-    sources = (
-        (WorkResult.objects.filter(item__operation__in=internal), 'reported_at', 'item__operation_id', F('quantity')),
-        (ResultCorrection.objects.filter(result__item__operation__in=internal),
-         'created_at', 'result__item__operation_id', F('quantity') - F('previous_quantity')),
-        (ExternalProcessing.objects.filter(operation__in=operations, status=ExternalProcessing.Status.RETURNED),
-         'returned_at', 'operation_id', F('operation__planned_quantity')),
-    )
     deltas, operation_totals = defaultdict(int), defaultdict(int)
-    for query, field, operation, expression in sources:
+    for query, field, operation, expression in operation_movements(order_ids, area_id):
         for day, *op, value in _dated_totals(query, field, expression, begin, finish,
                                              operation=operation if cumulative else None):
             deltas[day] += value
@@ -211,24 +202,43 @@ def stages_for(orders, area_id=None):
         assembly_tasks = WorkTask.objects.filter(
             order_id=OuterRef('order_id'), assembly_id=OuterRef('assembly_id'), area_id=area_id,
         )
-        stages = stages.filter(Q(area_id=area_id) | Q(operation__area_id=area_id) | Exists(assembly_tasks))
+        stages = stages.filter(Q(area_id=area_id) | Q(operation__area_id=area_id) |
+                               Q(task__area_id=area_id) | Exists(assembly_tasks))
     return stages
 
 
-def stage_dates(orders, first=None, last=None, area_id=None):
+def stage_dates(orders, first=None, last=None, area_id=None, *, stage_id=None, include_empty=False, facts=None):
     stages = stages_for(orders, area_id)
-    fields = ('planned_start', 'actual_start', 'planned_end', 'actual_end')
-    condition = Q()
-    for field in fields:
-        condition |= Q(**{f'{field}__range': (first, last)}) if first else Q(**{f'{field}__isnull': False})
-    stages = stages.filter(condition).select_related('area', 'assembly', 'operation__position', 'order__warehouse_order')
-    return [{
-        'label': stage.area.name if stage.area_id else stage.assembly.name if stage.assembly_id else
-        f'{stage.operation.position.name} · {stage.operation.area_name}',
-        'number': stage.order.warehouse_order.number,
-        **{field: getattr(stage, field) for field in fields},
-        'url': order_url(stage.order_id, 'planning', stage=stage.pk),
-    } for stage in stages.order_by('order_id', 'pk')]
+    if stage_id:
+        stages = stages.filter(pk=stage_id)
+    stages = list(stages.select_related(
+        'area', 'assembly', 'operation__position', 'order__warehouse_order', 'task',
+    ).order_by('order_id', 'pk'))
+    dates = facts if facts is not None else ProductionDates(orders)
+    rows = []
+    for stage in stages:
+        actual_start, actual_end, _ = dates.stage(stage)
+        days = (stage.planned_start, stage.planned_end, actual_start, actual_end)
+        if not include_empty and not any(day and (first is None or first <= day <= last) for day in days):
+            continue
+        if stage.task_id:
+            label = f'Задание № {stage.task_id}'
+        elif stage.area_id:
+            label = stage.area.name
+        elif stage.assembly_id:
+            label = stage.assembly.name
+        else:
+            label = f'{stage.operation.position.name} · {stage.operation.area_name}'
+        rows.append({
+            'label': label, 'number': stage.order.warehouse_order.number,
+            'planned_start': stage.planned_start, 'planned_end': stage.planned_end,
+            'actual_start': actual_start, 'actual_end': actual_end,
+            'stage_id': stage.pk,
+            'warning': outside_order(stage.planned_start, stage.planned_end,
+                                     stage.order.planned_start, stage.order.planned_end),
+            'url': order_url(stage.order_id, 'planning', stage=stage.pk),
+        })
+    return rows
 
 
 def _stage_chart(stages, first, last):
@@ -304,7 +314,7 @@ def _occupancy(orders, tasks, totals, now, *, area_id, all_staff):
     return rows
 
 
-def _problem_rows(access, by_id, tasks, today, area_id):
+def _problem_rows(access, by_id, tasks, today, area_id, stages):
     active = [pk for pk, row in by_id.items() if row['status'] != STATUS.SHIPPED]
     work_orders = [pk for pk in active if by_id[pk]['status'] in IN_PRODUCTION]
     problems = defaultdict(list)
@@ -334,7 +344,9 @@ def _problem_rows(access, by_id, tasks, today, area_id):
             order_url(pk, 'external', operation=operation) if external_history else
             order_url(pk, 'structure', position=position_id))
 
-    deadlines = PlanStage.objects.filter(order_id=OuterRef('order_id'), planned_end__lt=today, actual_end=None)
+    late = [row['stage_id'] for row in stages if row['stage_id'] and row['planned_end']
+            and row['planned_end'] < today and not row['actual_end']]
+    deadlines = PlanStage.objects.filter(pk__in=late, order_id=OuterRef('order_id'))
     next_plan = DailyAssignment.objects.filter(assignment_id=OuterRef('assignment_id'), date__gte=today)
     missed_daily = DailyAssignment.objects.filter(
         assignment__task_id=OuterRef('pk'), assignment__finished_at=None,
@@ -343,12 +355,16 @@ def _problem_rows(access, by_id, tasks, today, area_id):
     missed = unfinished.filter(order_id__in=work_orders).filter(
         Exists(deadlines.filter(area_id=OuterRef('area_id'))) |
         Exists(deadlines.filter(assembly_id=OuterRef('assembly_id'))) |
+        Exists(deadlines.filter(task_id=OuterRef('pk'))) |
         Exists(deadlines.filter(operation__taskitem__task_id=OuterRef('pk'),
-                                operation__taskitem__completed_quantity__lt=F('operation__planned_quantity'))) |
-        Exists(missed_daily),
+                                operation__taskitem__completed_quantity__lt=F('operation__planned_quantity'))),
     )
     for pk, task, rework in missed.values_list('order_id', 'pk', 'is_rework'):
         add(pk, f'Просроченное задание № {task}', task_url(pk, task, rework))
+    for pk, task, rework in unfinished.filter(order_id__in=work_orders).filter(
+        Exists(missed_daily),
+    ).values_list('order_id', 'pk', 'is_rework'):
+        add(pk, f'Не завершён исходный дневной план · задание № {task}', task_url(pk, task, rework))
     for pk in active:
         row = by_id[pk]
         if row['planned'] and today <= row['planned'] <= today + timedelta(days=7):
@@ -418,7 +434,19 @@ def dashboard_data(access, filters, *, now):
         'completed': completed,
     }
     metric = filters.get('metric')
-    stages = stage_dates(by_id, first, last, area_id)
+    facts = ProductionDates(by_id)
+    stage_rows = stage_dates(by_id, area_id=area_id, facts=facts)
+    for order in orders.select_related('warehouse_order'):
+        if order.planned_start or order.planned_end:
+            actual_start, actual_end, _ = facts.order(order)
+            stage_rows.append({
+                'stage_id': None, 'label': 'Производственный заказ', 'number': order.warehouse_order.number,
+                'planned_start': order.planned_start, 'planned_end': order.planned_end,
+                'actual_start': actual_start, 'actual_end': actual_end, 'url': order_url(order.pk, 'planning'),
+            })
+    stages = [row for row in stage_rows if any(
+        row[key] and first <= row[key] <= last for key in ('planned_start', 'planned_end', 'actual_start', 'actual_end')
+    )]
     return {
         'cards': [{'key': key, 'label': label, 'value': len(matches[key])} for key, label in METRICS.items()],
         'charts': [
@@ -430,7 +458,7 @@ def dashboard_data(access, filters, *, now):
         ],
         'orders': matches[metric] if metric and metric not in ('busy', 'completed') else rows,
         'occupancy': matches['busy'] if metric == 'busy' else occupancy, 'completed': completed,
-        'time': time_data, 'problems': _problem_rows(access, by_id, tasks, today, area_id),
+        'time': time_data, 'problems': _problem_rows(access, by_id, tasks, today, area_id, stage_rows),
         'stages': stages,
     }
 

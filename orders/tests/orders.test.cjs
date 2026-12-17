@@ -73,8 +73,61 @@ test('pending and unconfirmed submissions block duplicate requests', async () =>
     assert.equal(calls, 1);
 });
 
+test('Excel export blocks repeated submissions, displays errors and downloads on retry', async () => {
+    let submit;
+    const requests = [];
+    const downloads = [];
+    const revoked = [];
+    const button = {disabled: false};
+    const feedback = {hidden: true};
+    const form = {
+        action: '/orders/1/export.xlsx',
+        matches: (selector) => selector === '[data-order-export]',
+        querySelector: (selector) => selector === 'button[type="submit"]' ? button : feedback,
+    };
+    vm.runInNewContext(script, {
+        document: {
+            getElementById: () => null,
+            querySelector: () => null,
+            addEventListener(type, callback) { if (type === 'submit') submit = callback; },
+            body: {append() {}},
+            createElement: () => ({click() { downloads.push([this.href, this.download]); }, remove() {}}),
+        },
+        window: {addEventListener() {}},
+        URL: {createObjectURL: () => 'blob:report', revokeObjectURL: (url) => revoked.push(url)},
+        setTimeout: (callback) => callback(),
+        fetch: (url) => new Promise((resolve) => requests.push({url, resolve})),
+    });
+    const send = () => submit({target: form, preventDefault() {}});
+    send();
+    send();
+    assert.equal(button.disabled, true);
+    assert.equal(requests.length, 1);
+    requests[0].resolve({
+        ok: false, status: 409, headers: new Headers({'Content-Type': 'application/json'}),
+        json: async () => ({error: 'Повторите выгрузку.'}),
+    });
+    await new Promise(setImmediate);
+    assert.equal(feedback.textContent, 'Повторите выгрузку.');
+    assert.equal(feedback.hidden, false);
+    assert.equal(button.disabled, false);
 
-function dashboardFixture(fetch) {
+    send();
+    const filename = 'Заказ А.xlsx';
+    requests[1].resolve({
+        ok: true,
+        headers: new Headers({'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`}),
+        blob: async () => ({}),
+    });
+    await new Promise(setImmediate);
+    assert.deepEqual(downloads, [['blob:report', filename]]);
+    assert.deepEqual(revoked, ['blob:report']);
+    assert.equal(feedback.hidden, true);
+    assert.equal(button.disabled, false);
+});
+
+
+function dashboardFixture(fetch, {calendar = false} = {}) {
     const listeners = new Map();
     const attributes = new Map();
     const feedback = {};
@@ -83,12 +136,13 @@ function dashboardFixture(fetch) {
         setAttribute: (key, value) => attributes.set(key, value),
         removeAttribute: (key) => attributes.delete(key),
     };
-    const location = {href: 'https://erp.test/orders/production/'};
+    const location = {href: calendar ? 'https://erp.test/orders/calendar/' : 'https://erp.test/orders/production/'};
     const visits = [];
     let focused = false;
     const anchor = {scrollIntoView() {}, focus() { focused = true; }};
     const elements = {
-        'production-dashboard': target, 'order-feedback': feedback, 'dashboard-occupancy': anchor,
+        [calendar ? 'production-calendar' : 'production-dashboard']: target,
+        'order-feedback': feedback, 'dashboard-occupancy': anchor,
     };
     vm.runInNewContext(script, {
         document: {
@@ -118,6 +172,29 @@ function dashboardFixture(fetch) {
         },
     };
 }
+
+test('calendar switches to Gantt with the selected filters and refreshes only its fragment', async () => {
+    const requests = [];
+    const ui = dashboardFixture(async (url, options) => {
+        requests.push({url, options});
+        return {ok: true, text: async () => '<div>График</div>'};
+    }, {calendar: true});
+    ui.submit([['mode', 'week'], ['area', '3'], ['order', '9'], ['employee', '17']]);
+    assert.equal(ui.attributes.get('aria-busy'), 'true');
+    await new Promise((resolve) => setImmediate(resolve));
+    ui.click('https://erp.test/orders/calendar/?mode=gantt&area=3&order=9&employee=17');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.target.innerHTML, '<div>График</div>');
+    assert.equal(ui.attributes.has('aria-busy'), false);
+    assert.equal(requests[1].options.headers['X-Orders-Fragment'], 'calendar');
+    assert.deepEqual(Object.fromEntries(requests[1].url.searchParams), {
+        mode: 'gantt', area: '3', order: '9', employee: '17',
+    });
+    ui.back(ui.visits[0]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests[2].url.searchParams.get('mode'), 'week');
+    assert.equal(ui.visits.length, 2);
+});
 
 test('dashboard requests filtered fragments, aborts obsolete loads and restores history', async () => {
     const requests = [];

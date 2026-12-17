@@ -15,6 +15,7 @@ from orders.models import (
 from .access import OrderAccess, executable_items, internal_remaining
 from .common import concurrency_errors, event, lock_order
 from .exceptions import OrderConflict, OrderServiceError
+from .notifications import track_work
 from .readiness import _load_readiness
 from .schedule import check_expiry
 from .execution import _assignment, close_intervals
@@ -53,9 +54,10 @@ def _apply(order, actor, item, delta, allowed_total):
         raise OrderServiceError('Количество выходит за пределы плана.')
     if _effective(item).aggregate(total=Sum('current'))['total'] != total:
         raise OrderConflict('Счётчик не совпадает с историей сдач.')
-    item.completed_quantity = total
-    item.save(update_fields=['completed_quantity'])
-    update_task_status(order, actor, item.task)
+    with track_work(order, readiness_changes=True):
+        item.completed_quantity = total
+        item.save(update_fields=['completed_quantity'])
+        update_task_status(order, actor, item.task)
 
 
 def update_task_status(order, actor, task):

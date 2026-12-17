@@ -1,22 +1,24 @@
 from collections import defaultdict
-from datetime import time as clock_time, timedelta
+from datetime import timedelta
 
 from django.core.paginator import Paginator
-from django.db.models import Exists, F, Min, OuterRef, Prefetch, Q
-from django.db.models.functions import Coalesce
+from django.db.models import Exists, Min, OuterRef, Prefetch, Q
 from django.utils import timezone
 
+from orders.dashboard import stage_dates
 from orders.management_forms import ManagementForm, calendar_day, select, string
 from orders.management_queries import employee_name, object_id, order_assignments, position_name, task_name
 from orders.models import (
-    DailyAssignment, ExternalProcessing, Inspection, InspectionResult, OrderEvent, OrderPosition, ProductionOrder,
-    ResultCorrection, ShiftAssignment, TaskItem, TimeKind, WorkInterval, WorkResult, WorkTask,
+    ExternalProcessing, Inspection, InspectionResult, OrderEvent, OrderPosition, ProductionOrder,
+    ShiftAssignment, TaskItem, TimeKind, WorkInterval, WorkResult, WorkTask,
 )
 from orders.services.access import active_employments, internal_links, internal_remaining
+from orders.services.daily import daily_rows
 from orders.services.external import external_items
 from orders.services.inspection import inspection_blockers, order_inspections
 from orders.services.readiness import order_readiness
-from orders.services.schedule import at
+from orders.services.production_dates import ProductionDates
+from orders.services.schedule import at, regular_end
 from orders.services.team import employee_area_pairs, team_history
 from orders.services.work_time import grouped_order_time
 
@@ -218,30 +220,12 @@ def planning(request, access, order, rights, readiness):
     filters = _filters(request, {'day': calendar_day(required=False)}, {'day': today})
     data = _valid_data(filters)
     day = data.get('day', today)
-    end = at(day + timedelta(days=1), clock_time.min)
-    assignments = order_assignments(order)
-    as_of = DailyAssignment.objects.filter(assignment_id=OuterRef('pk'), date__lt=day)
-    plans = DailyAssignment.objects.filter(assignment_id=OuterRef('pk'), date=day)
-    results = WorkResult.objects.filter(reported_by_id=OuterRef('pk'), reported_at__date=day)
-    corrections = ResultCorrection.objects.filter(result_id=OuterRef('pk'), created_at__lt=end).order_by('-pk')
-    positive = results.annotate(effective=Coalesce(corrections.values('quantity')[:1], F('quantity'))).filter(effective__gt=0)
-    rows = assignments.annotate(
-        planned=Exists(plans), carried=Exists(as_of), reported=Exists(positive),
-        worked=Exists(WorkInterval.objects.filter(assignment_id=OuterRef('pk'), start__date=day)),
-    ).filter(
-        Q(planned=True) | Q(reported=True) | Q(worked=True) | Q(finished_at__date=day)
-        | Q(carried=True, finished_at__gte=end)
-        | Q(carried=True, enabled=True, member__left_at=None, finished_at__isnull=True,
-            task__status__in=(WorkTask.Status.PENDING, WorkTask.Status.STARTED)),
-    )
-    stages = order.stages.select_related('area', 'assembly', 'operation__position').order_by('pk')
-    if 'stage' in request.GET:
-        stages = stages.filter(pk=object_id(request.GET['stage']))
-    page = _page(request, rows if not filters.errors else rows.none())
-    for row in page:
-        row.completed_by_date = row.finished_at is not None and row.finished_at < end
-    return {'filters': filters, 'day': day, 'daily_page': page,
-            'stage_page': _page(request, stages, 'stage_page')}
+    rows = daily_rows(order_assignments(order), {day: bool(regular_end(day))})[day] if not filters.errors else []
+    stage_id = object_id(request.GET['stage']) if 'stage' in request.GET else None
+    facts = ProductionDates([order.pk])
+    stages = stage_dates([order.pk], stage_id=stage_id, include_empty=True, facts=facts)
+    return {'filters': filters, 'day': day, 'daily_page': _page(request, rows),
+            'stage_page': _page(request, stages, 'stage_page'), 'order_dates': facts.order(order)}
 
 
 def _active_intervals(intervals):

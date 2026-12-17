@@ -8,6 +8,7 @@ from orders.models import ProductionOrder
 from warehouse.models import Order
 
 from .access import OrderAccess
+from .chats import ensure_order_chat
 from .common import concurrency_errors, event, values
 from .exceptions import OrderConflict, OrderServiceError
 from .generation import _generate
@@ -54,6 +55,7 @@ def create_order(*, actor, number, equipment_id, purpose,
     order.save(force_insert=True)
     build_snapshot(order, version)
     _generate(order)
+    order.chat = ensure_order_chat(order.pk)
     event(order, actor, 'created', {}, {
         **values(order, ('purpose', 'customer', 'planned_shipping', 'notes', 'status', 'revision',
                          'version_id', 'version_number', 'equipment_name', 'created_at')),

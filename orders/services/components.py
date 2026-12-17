@@ -150,32 +150,35 @@ def allocate_component(*, actor, order_id, expected_revision, requirement_id, mo
     target = next((row for row in allocations
                    if row.requirement_id == requirement_id and row.movement_id == movement_id), None)
     previous = target.quantity if target else ZERO
-    if quantity:
-        if not _comparable(requirement) or not _matches(requirement, movement):
-            raise OrderServiceError('Требуется действующее списание в единицах известной нормы.')
-        if requirement.unit == GoodsKind.Unit.PCS and quantity != quantity.to_integral_value():
-            raise OrderServiceError('Укажите целое количество штук.')
-        valid = {row.pk: row for row in movements
-                 if row.type == GoodsMovement.Type.WRITE_OFF and not row.is_reverted}
-        others = [row for row in allocations if row != target
-                  and row.movement_id in valid and _matches(row.requirement, valid[row.movement_id])]
-        received, _, incompatible = goods_order_usage(movements)
-        if (
-            quantity + sum(row.quantity for row in others if row.movement_id == movement_id) > goods_amount(movement)
-            or quantity + sum(row.quantity for row in others if row.requirement_id == requirement_id) > requirement.quantity
-            or quantity + sum(row.quantity for row in others) > received.get(requirement.goods_id, ZERO)
-            or requirement.goods_id in incompatible
-        ):
-            raise OrderServiceError('Распределение превышает подтверждённое списание или потребность.')
-        if target is None:
-            target = ComponentAllocation(requirement=requirement, movement=movement)
-        target.quantity, target.author, target.allocated_at = quantity, actor, timezone.now()
-        try:
-            target.save()
-        except ValidationError as exc:
-            raise OrderServiceError('; '.join(exc.messages)) from exc
-    elif target:
-        target.delete()
+    from .notifications import track_work
+
+    with track_work(order, readiness_changes=True):
+        if quantity:
+            if not _comparable(requirement) or not _matches(requirement, movement):
+                raise OrderServiceError('Требуется действующее списание в единицах известной нормы.')
+            if requirement.unit == GoodsKind.Unit.PCS and quantity != quantity.to_integral_value():
+                raise OrderServiceError('Укажите целое количество штук.')
+            valid = {row.pk: row for row in movements
+                     if row.type == GoodsMovement.Type.WRITE_OFF and not row.is_reverted}
+            others = [row for row in allocations if row != target
+                      and row.movement_id in valid and _matches(row.requirement, valid[row.movement_id])]
+            received, _, incompatible = goods_order_usage(movements)
+            if (
+                quantity + sum(row.quantity for row in others if row.movement_id == movement_id) > goods_amount(movement)
+                or quantity + sum(row.quantity for row in others if row.requirement_id == requirement_id) > requirement.quantity
+                or quantity + sum(row.quantity for row in others) > received.get(requirement.goods_id, ZERO)
+                or requirement.goods_id in incompatible
+            ):
+                raise OrderServiceError('Распределение превышает подтверждённое списание или потребность.')
+            if target is None:
+                target = ComponentAllocation(requirement=requirement, movement=movement)
+            target.quantity, target.author, target.allocated_at = quantity, actor, timezone.now()
+            try:
+                target.save()
+            except ValidationError as exc:
+                raise OrderServiceError('; '.join(exc.messages)) from exc
+        elif target:
+            target.delete()
     event(order, actor, 'allocate_component',
           {'quantity': str(previous)}, {'requirement_id': requirement_id, 'movement_id': movement_id,
                                         'quantity': str(quantity)})

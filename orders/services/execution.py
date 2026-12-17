@@ -11,6 +11,7 @@ from .common import concurrency_errors, event, lock_order
 from .exceptions import OrderServiceError
 from .schedule import close_interval, schedule, check_expiry
 from .lifecycle import _start_production
+from .notifications import track_work
 from .team import _current, _ids
 
 
@@ -46,7 +47,8 @@ def authorize_tasks(*, actor, order_id, expected_revision, task_ids, permission)
         raise OrderServiceError('Выберите незавершённые внутренние задания.')
     if permission != WorkTask.Permission.ALLOWED:
         close_intervals(tasks)
-    tasks.update(permission=permission)
+    with track_work(order):
+        tasks.update(permission=permission)
     event(order, actor, 'tasks_authorized', {'tasks': before}, {'tasks': sorted(ids), 'permission': permission})
     return order
 

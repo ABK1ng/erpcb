@@ -14,7 +14,11 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from custom_user.models import UserAvatar
 from custom_user.views import avatar_response
+from orders.models import ProductionOrder
+from orders.services.access import OrderAccess
+from orders.services.chats import lock_chat_order, participants
 
+from .access import visible_chats
 from .forms import ChatForm, MembersForm, MessageForm
 from .models import Attachment, Chat, ReadCursor
 from .unread import mark_read, unread_counts
@@ -23,12 +27,26 @@ PAGE_SIZE = 50
 MEMBER_PREVIEW_SIZE = 5
 
 
+def _chat(request, chat_id):
+    chats = visible_chats(request.user).select_related("production_order").only(
+        "title", "creator_id", "production_order__status", "production_order__shipped_at",
+    )
+    return get_object_or_404(chats, pk=chat_id)
+
+
+def _read_only(order):
+    return order is not None and (order.status == ProductionOrder.Status.SHIPPED or order.shipped_at is not None)
+
+
 def chat_page(request, **context):
     counts = unread_counts(request)
     members = get_user_model().objects.order_by("last_name", "first_name", "patronymic", "pk")
     chats = (
-        Chat.objects.filter(pk__in=request.user.project_chats.values("pk"))
-        .annotate(member_count=Count("members"))
+        visible_chats(request.user)
+        .annotate(
+            member_count=Count("members"),
+            is_production=Exists(ProductionOrder.objects.filter(chat_id=OuterRef("pk"))),
+        )
         .prefetch_related(Prefetch("members", queryset=members[:MEMBER_PREVIEW_SIZE], to_attr="preview_members"))
     )
     return render(request, "project_chats/index.html", {
@@ -49,6 +67,8 @@ def message_page(chat, before=None):
     recent = list(messages[:PAGE_SIZE + 1])
     return {
         "chat": chat,
+        "conversation": True,
+        "read_only": _read_only(getattr(chat, "production_order", None)),
         "chat_messages": reversed(recent[:PAGE_SIZE]),
         "latest_id": recent[0].pk if recent else 0,
         "older_before": recent[PAGE_SIZE - 1].pk if len(recent) > PAGE_SIZE else None,
@@ -80,14 +100,21 @@ def create(request):
 @require_http_methods(["GET", "HEAD", "POST"])
 @never_cache
 def detail(request, chat_id):
-    chat = get_object_or_404(request.user.project_chats, pk=chat_id)
+    chat = _chat(request, chat_id)
+    order = getattr(chat, "production_order", None)
     form = MessageForm()
     before = None
     if request.method == "POST":
+        if _read_only(order):
+            raise PermissionDenied
         wants_json = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
         form = MessageForm(request.POST, request.FILES)
         if form.is_valid():
             with transaction.atomic():
+                if order is not None:
+                    order = lock_chat_order(ProductionOrder.objects.filter(pk=order.pk))
+                    if _read_only(order) or not OrderAccess.for_user(request.user).can_view(order.pk, "chat"):
+                        raise PermissionDenied
                 Chat.objects.filter(pk=chat.pk).update(updated_at=Greatest("updated_at", Now()))
                 message = chat.messages.create(author=request.user, body=form.cleaned_data["body"])
                 Attachment.objects.bulk_create([
@@ -111,8 +138,9 @@ def detail(request, chat_id):
 @require_http_methods(["GET", "HEAD", "POST"])
 @never_cache
 def members(request, chat_id):
-    chat = get_object_or_404(request.user.project_chats, pk=chat_id)
-    can_add = request.user.pk == chat.creator_id
+    chat = _chat(request, chat_id)
+    order = getattr(chat, "production_order", None)
+    can_add = order is None and request.user.pk == chat.creator_id
     form = None
     if can_add:
         form = MembersForm(request.POST if request.method == "POST" else None, user=request.user, chat=chat)
@@ -128,7 +156,8 @@ def members(request, chat_id):
             return redirect("project_chats:members", chat_id=chat.pk)
     elif request.method == "POST":
         raise PermissionDenied
-    member_list = chat.members.annotate(has_chat_avatar=Exists(UserAvatar.objects.filter(user_id=OuterRef("pk"))))
+    allowed_members = participants(order) if order is not None else chat.members.all()
+    member_list = allowed_members.annotate(has_chat_avatar=Exists(UserAvatar.objects.filter(user_id=OuterRef("pk"))))
     return chat_page(request, chat=chat, member_list=member_list, members_form=form, show_members=True)
 
 
@@ -136,8 +165,10 @@ def members(request, chat_id):
 @require_safe
 @never_cache
 def member_avatar(request, chat_id, user_id):
-    chat = get_object_or_404(request.user.project_chats, pk=chat_id)
-    member = get_object_or_404(chat.members.only("pk"), pk=user_id)
+    chat = _chat(request, chat_id)
+    order = getattr(chat, "production_order", None)
+    allowed_members = participants(order) if order is not None else chat.members.all()
+    member = get_object_or_404(allowed_members.only("pk"), pk=user_id)
     return avatar_response(member.pk)
 
 
@@ -145,7 +176,7 @@ def member_avatar(request, chat_id, user_id):
 @require_safe
 @never_cache
 def feed(request, chat_id):
-    chat = get_object_or_404(request.user.project_chats, pk=chat_id)
+    chat = _chat(request, chat_id)
     return render(request, "project_chats/_feed.html", message_page(chat))
 
 
@@ -161,7 +192,7 @@ def unread(request):
 @require_POST
 @never_cache
 def read(request, chat_id):
-    chat = get_object_or_404(request.user.project_chats, pk=chat_id)
+    chat = _chat(request, chat_id)
     raw_id = request.POST.get("message_id", "")
     if not (raw_id.isascii() and raw_id.isdecimal() and len(raw_id) <= 19):
         return HttpResponseBadRequest()
@@ -179,7 +210,7 @@ def download(request, attachment_id):
     attachment = get_object_or_404(
         Attachment,
         pk=attachment_id,
-        message__chat__members=request.user,
+        message__chat__in=visible_chats(request.user),
     )
     return FileResponse(
         BytesIO(attachment.content),

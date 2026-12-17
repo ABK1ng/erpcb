@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'warehouse',
     'equipment.apps.EquipmentConfig',
     'orders.apps.OrdersConfig',
+    'notifications',
 ]
 
 AUTH_USER_MODEL = 'custom_user.User'

@@ -52,30 +52,33 @@ def _change(*, actor, order_id, expected_revision, operation_ids, all_eligible, 
         _start_production(order, now, actor)
     if target == Status.RETURNED and order.status != ProductionOrder.Status.PRODUCTION:
         raise OrderServiceError('Возврат возможен только в производстве.')
-    tasks = {}
-    for item in rows:
-        item.check_links()
-        if target == Status.PLANNED:
-            processing = ExternalProcessing.objects.create(operation=item.operation)
-            previous = 'internal'
-        else:
-            processing = item.operation.external_processing
-            previous = processing.status
-            processing.status = target
-            if target == Status.SENT:
-                processing.sent_by, processing.sent_at = actor, now
+    from .notifications import track_work
+
+    with track_work(order, readiness_changes=True):
+        tasks = {}
+        for item in rows:
+            item.check_links()
+            if target == Status.PLANNED:
+                processing = ExternalProcessing.objects.create(operation=item.operation)
+                previous = 'internal'
             else:
-                processing.returned_by, processing.returned_at = actor, now
-                item.completed_quantity = item.planned_quantity
-                item.save(update_fields=['completed_quantity'])
-                tasks[item.task_id] = item.task
-            processing.save()
-        event(order, actor, 'external_processing', {'status': previous}, {
-            'operation': item.operation_id, 'processing': processing.pk, 'status': target,
-            'quantity': item.planned_quantity,
-        })
-    for task in tasks.values():
-        update_task_status(order, actor, task)
+                processing = item.operation.external_processing
+                previous = processing.status
+                processing.status = target
+                if target == Status.SENT:
+                    processing.sent_by, processing.sent_at = actor, now
+                else:
+                    processing.returned_by, processing.returned_at = actor, now
+                    item.completed_quantity = item.planned_quantity
+                    item.save(update_fields=['completed_quantity'])
+                    tasks[item.task_id] = item.task
+                processing.save()
+            event(order, actor, 'external_processing', {'status': previous}, {
+                'operation': item.operation_id, 'processing': processing.pk, 'status': target,
+                'quantity': item.planned_quantity,
+            })
+        for task in tasks.values():
+            update_task_status(order, actor, task)
     return order
 
 

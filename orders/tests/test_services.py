@@ -17,6 +17,7 @@ from equipment.permissions import MANAGING_DIRECTOR, TECHNICAL_DIRECTOR, PRODUCT
 from equipment.services.calculations import component_requirements, material_requirements, production_area_summary
 from equipment.services.lifecycle import approve_version
 from equipment.tests.access_fixtures import create_position, hire
+from notifications.models import Notification
 from orders.models import OrderEvent, OrderOperation, OrderPosition, ProductionOrder, Requirement, WorkTask
 from orders.services import (
     convert_to_stock, create_order, edit_order, production_started_from_external_processing,
@@ -24,6 +25,7 @@ from orders.services import (
 )
 from orders.services.exceptions import IntegrationRequired, OrderConflict, OrderServiceError
 from orders.services.lifecycle import TRANSITIONS
+from project_chats.models import Chat
 from warehouse.models import GoodsKind, GoodsNomenclature, MaterialMark, MaterialType, MetalKind, MetalNomenclature, Order
 
 
@@ -222,7 +224,7 @@ class ServiceTests(TestCase):
 
     def test_access_is_checked_against_current_employment(self):
         order = self.create()
-        head = get_user_model().objects.create(username='head', is_staff=True, is_superuser=True)
+        head = get_user_model().objects.create(username='head', is_staff=True)
         hire(head, create_position(PRODUCTION_HEAD))
         for actor in (self.worker, AnonymousUser(), head):
             with self.subTest(actor=actor), self.assertRaises(PermissionDenied):
@@ -350,6 +352,7 @@ class ConcurrentServiceTests(TransactionTestCase):
         self.race(lambda actor: create_order(actor=actor, number='RACE', equipment_id=self.equipment.pk, purpose='stock'))
         self.assertEqual(Order.objects.filter(number='RACE').count(), 1)
         self.assertEqual(ProductionOrder.objects.count(), 1)
+        self.assertEqual(Chat.objects.get(), ProductionOrder.objects.get().chat)
         self.assertEqual(OrderEvent.objects.count(), 1)
         self.assertEqual(OrderPosition.objects.count(), 6)
 
@@ -359,6 +362,8 @@ class ConcurrentServiceTests(TransactionTestCase):
         order.refresh_from_db()
         self.assertEqual((order.status, order.revision), ('released', 2))
         self.assertEqual(order.events.count(), 2)
+        rows = Notification.objects.filter(event_type='released', object_id=order.pk)
+        self.assertCountEqual(rows.values_list('recipient_id', flat=True), [self.director.pk, self.technical.pk])
 
     def test_concurrent_edit(self):
         order = create_order(actor=self.director, number='RACE', equipment_id=self.equipment.pk, purpose='stock')

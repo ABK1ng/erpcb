@@ -29,6 +29,9 @@ class ProductionOrder(OrderModel):
     warehouse_order = models.OneToOneField(
         'warehouse.Order', on_delete=models.PROTECT, related_name='production_order',
     )
+    chat = models.OneToOneField(
+        'project_chats.Chat', on_delete=models.PROTECT, related_name='production_order', null=True, blank=True,
+    )
     version = models.ForeignKey(EquipmentVersion, on_delete=models.PROTECT, related_name='production_orders')
     equipment_name = models.CharField('модель при создании', max_length=150)
     version_number = models.CharField('версия при создании', max_length=32)
@@ -43,10 +46,13 @@ class ProductionOrder(OrderModel):
     started_at = models.DateTimeField('начало производства', null=True, blank=True)
     stored_at = models.DateTimeField('приёмка на склад', null=True, blank=True)
     planned_shipping = models.DateField('план отгрузки', null=True, blank=True, db_index=True)
+    planned_start = models.DateField('план начала производства', null=True, blank=True)
+    planned_end = models.DateField('план окончания производства', null=True, blank=True)
     shipped_at = models.DateTimeField('отгружен', null=True, blank=True)
     revision = models.PositiveIntegerField('редакция', default=1)
     technical_data = models.JSONField('реквизиты технической версии', default=dict, blank=True)
-    fixed_fields = ('warehouse_order_id', 'version_id', 'equipment_name', 'version_number', 'created_by_id', 'created_at')
+    fixed_fields = ('warehouse_order_id', 'version_id', 'equipment_name', 'version_number', 'created_by_id', 'created_at',
+                    'chat_id')
 
     class Meta(OrderModel.Meta):
         verbose_name = 'производственный заказ'
@@ -56,6 +62,7 @@ class ProductionOrder(OrderModel):
             ('order_role_inspector', 'Заказы — ОТК'),
         )
         constraints = [
+            models.CheckConstraint(condition=Q(planned_end__gte=F('planned_start')), name='orders_production_plan'),
             models.CheckConstraint(
                 condition=Q(purpose='stock') | Q(purpose='customer', planned_shipping__isnull=False),
                 name='orders_shipping_required',

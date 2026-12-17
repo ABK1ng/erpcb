@@ -64,7 +64,7 @@ class GradeMatchDirectoryTests(TestCase):
                             'уже есть действующее соответствие', status_code=400)
         self.assertEqual(MaterialGradeMatch.objects.filter(is_active=True).count(), 1)
 
-    def test_only_direct_authorized_positions_can_manage(self):
+    def test_superuser_and_direct_authorized_positions_can_manage(self):
         list_url = reverse('warehouse:grade_matches')
         for role in (MANAGING_DIRECTOR, TECHNICAL_DIRECTOR, CHIEF_DESIGNER, PRODUCTION_HEAD):
             user, _ = create_importer(role, role)
@@ -78,7 +78,7 @@ class GradeMatchDirectoryTests(TestCase):
         self.assertEqual(self.client.get(list_url).status_code, 403)
         admin = get_user_model().objects.create_superuser(username='grade-ui-admin')
         self.client.force_login(admin)
-        self.assertEqual(self.client.get(list_url).status_code, 403)
+        self.assertEqual(self.client.get(list_url).status_code, 200)
 
 
 class InitialGradeMatchTests(TestCase):

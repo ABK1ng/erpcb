@@ -55,6 +55,21 @@ class EquipmentLifecycleTests(TestCase):
         _write(lifecycle.submit_for_approval, draft, self.designer)
         return _write(lifecycle.approve_version, draft, self.head)
 
+    def test_approved_version_notifies_leaders_and_current_designer(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from notifications.models import Notification
+        from notifications.services import visible_notifications
+
+        version = self.publish(self.draft())
+        rows = Notification.objects.filter(content_type=ContentType.objects.get_for_model(version),
+                                           object_id=version.pk, event_type='version-approved')
+        self.assertSetEqual(set(rows.values_list('recipient_id', flat=True)),
+                            {user.pk for user in self.users.values()})
+        self.assertTrue(visible_notifications(self.designer).filter(pk__in=rows.values('pk')).exists())
+        self.designer.employments.get().positions.clear()
+        self.assertFalse(visible_notifications(self.designer).filter(pk__in=rows.values('pk')).exists())
+
     def test_readiness_separates_warnings_and_critical_errors_and_locks_submitted_composition(self):
         draft = self.draft()
         draft.purchased_components.create(quantity=1, unit='pcs', excel_source={'name': 'Без привязки'})

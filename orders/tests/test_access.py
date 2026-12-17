@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+import re
+from datetime import datetime, time, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -6,6 +7,7 @@ from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from custom_user.models import Position
@@ -13,14 +15,15 @@ from equipment.models import Equipment, EquipmentVersion, ProductionArea
 from equipment.permissions import CHIEF_DESIGNER, DEPUTY_PRODUCTION_HEAD, DESIGNER, PRODUCTION_HEAD
 from equipment.tests.access_fixtures import create_position, hire
 from orders.models import (
-    AreaPosition, ExternalProcessing, OrderMember, OrderOperation, OrderPosition, ProductionOrder,
-    TaskAssignment, WorkInterval, WorkTask,
+    AreaPosition, ExternalProcessing, ExtraShift, OrderMember, OrderOperation, OrderPosition, ProductionOrder,
+    TaskAssignment, WorkInterval, WorkResult, WorkTask,
 )
 from orders.services import (
-    OrderAccess, create_order, edit_order, production_started_from_external_processing,
-    production_started_from_task, release_order, transition_order,
+    OrderAccess, authorize_tasks, create_order, edit_order, production_started_from_external_processing,
+    production_started_from_task, record_result, release_order, start_task, transition_order,
 )
 from orders.services.exceptions import IntegrationRequired, OrderServiceError
+from orders.services.schedule import start_overtime
 from warehouse.models import Warehouse, WarehouseAccess, WarehouseOperation
 
 from .test_services import setup_data
@@ -91,12 +94,102 @@ class OrderAccessTests(TestCase):
                 self.assertEqual(access.filter_tasks(self.pk1).count(), 2)
                 self.assertFalse(access.allows('unknown', self.pk1))
 
+    def test_sidebar_order_links_follow_production_roles(self):
+        admin = get_user_model().objects.create_superuser(username='navigation-admin')
+        staff = get_user_model().objects.create_user(username='navigation-staff', is_staff=True)
+        hire(staff)
+        self.director.employments.get().positions.add(self.turner)
+        entries = (
+            ('equipment:catalog', 'Шаблоны оборудования', 'settings'),
+            ('orders:catalog', 'Производственные заказы', 'clipboard-list'),
+            ('orders:workspace', 'Моя работа', 'tools'),
+            ('orders:production', 'Аналитика производства', 'chart-bar'),
+            ('orders:calendar', 'Календарь производства', 'calendar'),
+        )
+        for user, visible in (
+            (self.director, (0, 1, 2, 3, 4)),
+            (self.technical, (0, 1, 3, 4)), (self.head, (0, 1, 3, 4)), (self.deputy, (0, 1, 3, 4)),
+            (self.chief, (0, 1, 4)), (self.designer, (0, 1, 4)),
+            (self.inspector, (1, 4)), (self.keeper, (1, 4)), (self.worker, (1, 2, 4)),
+            (admin, (0, 1, 2, 3, 4)), (staff, ()),
+        ):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.get(reverse('dashboard'))
+                self.assertEqual(response.status_code, 200)
+                sidebar = response.content.decode().split('<nav class="sidebar-nav">', 1)[1].split('</nav>', 1)[0]
+                _, _, order_section = sidebar.partition('>Заказы</div>')
+                group = order_section.split('</div>', 1)[0]
+                expected = [(reverse(route), label, icon) for route, label, icon in (entries[i] for i in visible)]
+                self.assertEqual(re.findall(r'href="([^"]+)" title="([^"]+)">\s*'
+                                            r'<i class="ti ti-([^ ]+) nav-icon"', group), expected)
+                self.assertEqual(group.count('<a '), len(expected))
+        for route, _, _ in entries:
+            self.assertEqual(self.client.get(reverse(route)).status_code, 403)
+
+    def test_superuser_pages_and_administrative_data(self):
+        admin = get_user_model().objects.create_superuser(username='erp-admin')
+        self.client.force_login(admin)
+        for route, args in (
+            ('equipment:catalog', ()), ('orders:catalog', ()), ('orders:workspace', ()),
+            ('orders:production', ()), ('orders:calendar', ()), ('orders:calendar_day', ()),
+            ('orders:inspection_queue', ()), ('orders:configuration', ('checklist',)),
+            ('orders:configuration', ('areas',)), ('orders:create', ()), ('orders:detail', (self.pk1,)),
+            ('warehouse:finished', ()), ('warehouse:grade_matches', ()),
+        ):
+            with self.subTest(route=route, args=args):
+                self.assertEqual(self.client.get(reverse(route, args=args)).status_code, 200)
+        access = OrderAccess(admin.pk)
+        self.assertFalse(access.roles)
+        self.assertSetEqual(set(access.filter_orders()), {self.order, self.other})
+        self.assertFalse(access.filter_orders(category='own_tasks').exists())
+        self.assertFalse(self.client.get(reverse('orders:workspace')).context['orders'])
+        response = self.client.get(reverse('orders:export_excel', args=[self.pk1]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(b''.join(response.streaming_content).startswith(b'PK'))
+
+    def test_superuser_administration_preserves_production_guards(self):
+        admin = get_user_model().objects.create_superuser(username='production-admin')
+        access = OrderAccess.for_user(admin)
+        with self.assertRaises(OrderServiceError):
+            access.require_locked('accept', self.order)
+        with self.assertRaises(PermissionDenied):
+            access.require_related(self.pk1, WorkTask, self.foreign.pk)
+        order = release_order(actor=admin, order_id=self.pk1, expected_revision=self.order.revision)
+        order = authorize_tasks(actor=admin, order_id=self.pk1, expected_revision=order.revision,
+                                task_ids=[self.task.pk], permission=WorkTask.Permission.ALLOWED)
+        args = {'actor': admin, 'order_id': self.pk1, 'expected_revision': order.revision}
+        with self.assertRaises(PermissionDenied):
+            start_task(task_id=self.task.pk, **args)
+        with self.assertRaises(PermissionDenied):
+            record_result(task_id=self.task.pk, item_id=self.task.items.first().pk, quantity=1, **args)
+        with self.assertRaises(PermissionDenied):
+            start_overtime(actor=admin, end=time(23))
+        self.assertFalse(OrderMember.objects.filter(user=admin).exists())
+        self.assertFalse(TaskAssignment.objects.filter(member__user=admin).exists())
+        self.assertFalse(WorkInterval.objects.filter(user=admin).exists())
+        self.assertFalse(WorkResult.objects.filter(reported_by__member__user=admin).exists())
+        self.assertFalse(ExtraShift.objects.filter(user=admin).exists())
+
+    def test_catalog_links_to_management_pages_follow_permissions(self):
+        for user, visible in ((self.director, (True, True, True)), (self.inspector, (True, False, True)),
+                              (self.worker, (False, False, False))):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.get(reverse('orders:catalog'))
+                for url, allowed in zip((
+                    reverse('orders:inspection_queue'), reverse('orders:configuration', args=['areas']),
+                    reverse('orders:configuration', args=['checklist']),
+                ), visible):
+                    check_link = self.assertContains if allowed else self.assertNotContains
+                    check_link(response, f'href="{url}"')
+
     def test_designer_scope_and_reassignment(self):
         access = OrderAccess.for_user(self.designer)
         self.assertEqual(list(access.filter_orders()), [self.order])
         self.assertEqual(OrderAccess.for_user(self.chief).filter_orders().count(), 2)
-        for user in (self.designer, self.chief):
-            self.assertEqual(OrderAccess.for_user(user).capabilities(self.pk1), {'technical', 'assemblies', 'view'})
+        self.assertEqual(access.capabilities(self.pk1), {'technical', 'assemblies', 'view', 'chat'})
+        self.assertEqual(OrderAccess.for_user(self.chief).capabilities(self.pk1), {'technical', 'assemblies', 'view'})
         Equipment.objects.filter(pk=self.equipment.pk).update(responsible_designer=None)
         self.assertFalse(access.can_view(self.pk1))
 
@@ -160,7 +253,7 @@ class OrderAccessTests(TestCase):
         self.assertFalse(access.roles)
 
     def test_no_valid_employment(self):
-        admin = get_user_model().objects.create(username='admin', is_superuser=True, is_staff=True)
+        admin = get_user_model().objects.create(username='disabled-admin', is_superuser=True, is_active=False)
         for user in (admin, AnonymousUser(), None):
             self.assertFalse(OrderAccess.for_user(user).filter_orders().exists())
         access = OrderAccess.for_user(self.worker)

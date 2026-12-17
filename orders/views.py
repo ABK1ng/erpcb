@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +17,8 @@ from orders.forms import CatalogFilters, ConvertOrderForm, CreateOrderForm, Edit
 from orders.models import ProductionOrder
 from orders.presentation import SECTIONS, TONES, section_context
 from orders.services import OrderAccess, convert_to_stock, create_order, edit_order, release_order
-from orders.services.exceptions import OrderConflict
+from orders.services.excel_report import build_order_report
+from orders.services.exceptions import OrderConflict, OrderServiceError
 from orders.services.readiness import operation_progress, order_readiness
 
 
@@ -37,6 +38,20 @@ def _access(request):
 
 def _orders():
     return ProductionOrder.objects.select_related('warehouse_order', 'version__equipment')
+
+
+@never_cache
+@login_required
+@require_safe
+def export_excel(request, pk):
+    try:
+        output, filename = build_order_report(actor=request.user, order_id=pk)
+    except OrderConflict as error:
+        return JsonResponse({'error': error.messages[0]}, status=409)
+    except OrderServiceError as error:
+        return JsonResponse({'error': error.messages[0]}, status=422)
+    return FileResponse(output, as_attachment=True, filename=filename,
+                        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 def _overdue():

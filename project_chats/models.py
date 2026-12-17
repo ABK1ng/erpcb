@@ -4,7 +4,7 @@ from django.utils import timezone
 
 
 class Chat(models.Model):
-    title = models.CharField(max_length=120)
+    title = models.CharField(max_length=210)
     creator = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
         related_name="created_project_chats",

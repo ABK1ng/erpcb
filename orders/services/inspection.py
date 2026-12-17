@@ -223,4 +223,9 @@ def finish_inspection(*, actor, order_id, expected_revision, inspection_id, deci
     inspection.draft_results = {}
     inspection.save(update_fields=['status', 'inspector', 'decided_at', 'draft_results'])
     event(order, actor, 'inspection_decided', {}, {'inspection': inspection.pk, 'decision': decision})
+    if target == Status.PRODUCTION:
+        from .notifications import track_work
+
+        with track_work(order):
+            return _transition_locked(order, actor, target)
     return _transition_locked(order, actor, target)

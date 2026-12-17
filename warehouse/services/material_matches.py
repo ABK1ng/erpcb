@@ -13,7 +13,7 @@ _EDIT_FIELDS = {'source_grade', 'target_mark', 'source_type', 'comment'}
 
 
 def can_manage_grade_matches(access):
-    return access.allows(MANAGE_REFERENCES) and bool(access.roles & _ROLES)
+    return access.allows(MANAGE_REFERENCES) and (access.is_superuser or bool(access.roles & _ROLES))
 
 
 def require_grade_manager(actor):

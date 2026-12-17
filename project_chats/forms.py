@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
-from .models import Chat, Message
+from .models import Message
 
 MAX_FILES = 5
 MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -26,7 +26,7 @@ class MembersForm(forms.Form):
 class ChatForm(MembersForm):
     title = forms.CharField(
         label="Название чата",
-        max_length=Chat._meta.get_field("title").max_length,
+        max_length=120,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Например, Согласование поставки"}),
     )
     field_order = ("title", "members")

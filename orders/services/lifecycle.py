@@ -43,7 +43,10 @@ def transition_order(*, order_id, target, expected_revision, actor):
         access.require('view', order_id)
         raise OrderServiceError('Недопустимый переход состояния заказа.')
     _require_integration(order, target, access)
-    return _transition_locked(order, actor, target, released_at=timezone.now(), released_by_id=actor.pk)
+    from .notifications import track_work
+
+    with track_work(order):
+        return _transition_locked(order, actor, target, released_at=timezone.now(), released_by_id=actor.pk)
 
 
 def _transition_locked(order, actor, target, **fields):

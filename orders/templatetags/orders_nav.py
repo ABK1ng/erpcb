@@ -16,6 +16,15 @@ def orders_catalog_visible(context):
 
 
 @register.simple_tag(takes_context=True)
+def orders_calendar_visible(context):
+    request = context.get('request')
+    if request is None or not request.user.is_authenticated:
+        return False
+    access = getattr(request, 'order_access', None) or OrderAccess.for_user(request.user)
+    return access.can_view_calendar()
+
+
+@register.simple_tag(takes_context=True)
 def orders_workspace_visible(context):
     request = context.get('request')
     if request is None or not request.user.is_authenticated:

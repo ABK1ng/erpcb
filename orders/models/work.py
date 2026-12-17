@@ -36,19 +36,21 @@ class PlanStage(OrderModel):
     area = models.ForeignKey('equipment.ProductionArea', on_delete=models.PROTECT, null=True, blank=True)
     assembly = models.ForeignKey(OrderPosition, on_delete=models.PROTECT, null=True, blank=True)
     operation = models.ForeignKey('OrderOperation', on_delete=models.PROTECT, null=True, blank=True)
+    task = models.OneToOneField('WorkTask', on_delete=models.PROTECT, null=True, blank=True, related_name='plan_stage')
     planned_start = models.DateField('план начала', null=True, blank=True, db_index=True)
     planned_end = models.DateField('план окончания', null=True, blank=True, db_index=True)
     actual_start = models.DateField('факт начала', null=True, blank=True)
     actual_end = models.DateField('факт окончания', null=True, blank=True)
-    fixed_fields = ('order_id', 'area_id', 'assembly_id', 'operation_id')
+    fixed_fields = ('order_id', 'area_id', 'assembly_id', 'operation_id', 'task_id')
 
     class Meta(OrderModel.Meta):
         constraints = [
             models.CheckConstraint(
-                condition=Q(area__isnull=False, assembly=None, operation=None)
-                | Q(area=None, assembly__isnull=False, operation=None)
-                | Q(area=None, assembly=None, operation__isnull=False),
-                name='orders_stage_target',
+                condition=Q(area__isnull=False, assembly=None, operation=None, task=None)
+                | Q(area=None, assembly__isnull=False, operation=None, task=None)
+                | Q(area=None, assembly=None, operation__isnull=False, task=None)
+                | Q(area=None, assembly=None, operation=None, task__isnull=False),
+                name='orders_stage_one_target',
             ),
             *[models.UniqueConstraint(fields=['order', field], name='orders_stage_' + field)
               for field in ('area', 'assembly', 'operation')],
@@ -64,6 +66,8 @@ class PlanStage(OrderModel):
             raise ValidationError('Укажите узел этого заказа.')
         if self.operation_id and self.operation.position.order_id != self.order_id:
             raise ValidationError('Операция другого заказа.')
+        if self.task_id and self.task.order_id != self.order_id:
+            raise ValidationError('Задание другого заказа.')
 
 
 class WorkTask(OrderModel):

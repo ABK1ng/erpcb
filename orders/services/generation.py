@@ -4,6 +4,7 @@ from django.db import transaction
 from orders.models import OrderOperation, OrderPosition, TaskItem, WorkTask
 
 from .access import OrderAccess
+from .chats import sync_order_chat_members
 from .common import concurrency_errors, event, lock_order
 from .exceptions import OrderServiceError
 from .team import _candidates
@@ -41,7 +42,12 @@ def generate_order_work(*, actor, order_id, expected_revision):
     order = lock_order(order_id, expected_revision, access)
     access.require_locked('manage_team', order)
     access.require_locked('manage_tasks', order)
-    users, items = _generate(order)
+    from .notifications import track_work
+
+    with track_work(order):
+        users, items = _generate(order)
+    if users:
+        sync_order_chat_members(order)
     if users or items:
         event(order, actor, 'work_generated', {}, {'users': users, 'items': items})
     else:

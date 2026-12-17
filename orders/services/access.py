@@ -1,6 +1,7 @@
 """Серверная политика заказов. Сохраняем только идентификатор, не кэшируем права."""
 from collections import defaultdict
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db.models import Exists, F, OuterRef, Q
@@ -25,7 +26,8 @@ _EQUIPMENT_MARKERS = {code: role for role, code in ROLE_MARKERS.items()}
 S = m.ProductionOrder.Status
 
 _TECHNICAL = {'view', 'technical', 'assemblies'}
-_WORKER = _TECHNICAL | {'readiness', 'availability', 'own_tasks', 'own_time', 'chat'}
+_PERSONAL = {'own_tasks', 'own_time'}
+_WORKER = _TECHNICAL | _PERSONAL | {'readiness', 'availability', 'chat'}
 _MANAGEMENT = _TECHNICAL | {
     'customer', 'readiness', 'availability', 'materials', 'material_report', 'tasks', 'personal_time',
     'plan', 'planning', 'team',
@@ -38,7 +40,7 @@ _PRODUCTION = _MANAGEMENT | {
 _GRANTS = {
     TECHNICAL_DIRECTOR: _MANAGEMENT | {
         'create', 'edit', 'convert_to_stock', 'release', 'external_processing', 'analytics', 'report', 'export',
-        'manage_checklist', 'external_history',
+        'manage_checklist', 'external_history', 'manage_calendar',
     },
     PRODUCTION_HEAD: _PRODUCTION,
     DEPUTY_PRODUCTION_HEAD: _PRODUCTION | {'external_processing', 'external_history'},
@@ -46,10 +48,14 @@ _GRANTS = {
     STOREKEEPER: {'view', 'customer', 'materials', 'stock', 'write_offs', 'shipping', 'receive', 'move_finished', 'ship'},
     INSPECTOR: _TECHNICAL | {'customer', 'inspection', 'manage_checklist', 'accept', 'return_to_production'},
 }
-_GRANTS[MANAGING_DIRECTOR] = set().union(*_GRANTS.values(), {'chat'})
+_CHAT_LEADERS = {MANAGING_DIRECTOR, TECHNICAL_DIRECTOR, PRODUCTION_HEAD, DEPUTY_PRODUCTION_HEAD}
+_GRANTS[MANAGING_DIRECTOR] = set().union(*_GRANTS.values())
+for _role in _CHAT_LEADERS:
+    _GRANTS[_role].add('chat')
+_ADMIN_GRANTS = frozenset().union(*_GRANTS.values(), _WORKER - _PERSONAL)
 _CATEGORIES = _WORKER | {
     'customer', 'materials', 'material_report', 'tasks', 'personal_time', 'team', 'stock', 'write_offs',
-    'shipping', 'inspection', 'analytics', 'report', 'export', 'planning',
+    'shipping', 'inspection', 'analytics', 'report', 'export', 'planning', 'calendar_orders',
 }
 _WAREHOUSE = {
     WarehouseOperation.VIEW_METAL: 'stock', WarehouseOperation.VIEW_GOODS: 'stock',
@@ -120,6 +126,12 @@ class OrderAccess:
         return active_employments().filter(user_id=self.user_id)
 
     @property
+    def is_superuser(self):
+        return self.user_id is not None and get_user_model().objects.filter(
+            pk=self.user_id, is_active=True, is_superuser=True,
+        ).exists()
+
+    @property
     def roles(self):
         groups = self._employment().values('positions__group_id')
         markers = Group.permissions.through.objects.filter(
@@ -149,25 +161,60 @@ class OrderAccess:
         orders = m.ProductionOrder.objects.all() if queryset is None else queryset
         if category not in _CATEGORIES:
             return orders.none()
+        if category not in _PERSONAL and self.is_superuser:
+            return orders
         roles = self.roles
+        if category == 'chat':
+            return self._chat_orders(orders, roles)
         if any(category in _GRANTS.get(role, ()) for role in roles):
             return orders
+        if category == 'calendar_orders' and roles & {CHIEF_DESIGNER, STOREKEEPER, INSPECTOR}:
+            return orders
         scope = Q(pk__in=[])
-        if DESIGNER in roles and category in _TECHNICAL:
+        if DESIGNER in roles and (category in _TECHNICAL or category == 'calendar_orders'):
             scope |= Q(version__equipment__responsible_designer_id=self.user_id)
         if category in _WORKER:
             scope |= Q(pk__in=self._members().values('order_id'))
+        return orders.filter(scope)
+
+    def _chat_orders(self, orders, roles):
+        if roles & _CHAT_LEADERS:
+            return orders
+        scope = Q(pk__in=self._members().values('order_id'))
+        if DESIGNER in roles:
+            scope |= Q(version__equipment__responsible_designer_id=self.user_id)
+        if INSPECTOR in roles:
+            scope |= Q(pk__in=m.Inspection.objects.values('order_id'))
+        if STOREKEEPER in roles:
+            # Те же складские полномочия, что в разделе готовой продукции.
+            from warehouse.services.finished_equipment import _warehouse_scope
+
+            employment = self._employment().select_related('user').first()
+            if employment:
+                receiving = _warehouse_scope(self, employment.user, WarehouseOperation.RECEIVE_GOODS)
+                if receiving.filter(is_active=True).exists():
+                    scope |= Q(status=S.ACCEPTED, stored_at=None)
+                visible = _warehouse_scope(self, employment.user, WarehouseOperation.VIEW_GOODS)
+                scope |= Q(
+                    status__in=(S.STORED, S.SHIPPED),
+                    finished_equipment__location__warehouse__in=visible,
+                )
         return orders.filter(scope)
 
     def can_view(self, order_id, category='view'):
         return self.filter_orders(category=category).filter(pk=order_id).exists()
 
     def can_view_catalog(self):
+        if self.is_superuser:
+            return True
         roles = self.roles
         return DESIGNER in roles or any('view' in _GRANTS.get(role, ()) for role in roles) or self._areas().exists()
 
     def can_view_workspace(self):
-        return self._areas().exists()
+        return self.is_superuser or self._areas().exists()
+
+    def can_view_calendar(self):
+        return self.can_view_catalog()
 
     def catalog_capabilities(self):
         return frozenset(self._grants(None) & {'create', 'customer'})
@@ -181,6 +228,10 @@ class OrderAccess:
         return self.filter_orders().values(*fields)
 
     def _grants(self, order):
+        if self.is_superuser:
+            if order is not None and self._members().filter(order_id=order.pk).exists():
+                return _ADMIN_GRANTS | _PERSONAL
+            return _ADMIN_GRANTS
         roles = self.roles
         grants = set().union(*(_GRANTS.get(role, ()) for role in roles))
         if order is not None:
@@ -188,6 +239,10 @@ class OrderAccess:
                 grants.update(_TECHNICAL)
             if self._members().filter(order_id=order.pk).exists():
                 grants.update(_WORKER)
+            if 'chat' not in grants and roles & {DESIGNER, INSPECTOR, STOREKEEPER} and self._chat_orders(
+                m.ProductionOrder.objects.filter(pk=order.pk), roles,
+            ).exists():
+                grants.add('chat')
         return grants
 
     @staticmethod
@@ -320,6 +375,8 @@ class OrderAccess:
     def warehouse_scope(self, operation):
         if operation not in _WAREHOUSE:
             return Warehouse.objects.none()
+        if self.is_superuser:
+            return Warehouse.objects.all()
         scopes = WarehouseAccess.objects.filter(
             position_id__in=self._employment().values('positions'), operation=operation,
             position__group__permissions__content_type__app_label='warehouse',

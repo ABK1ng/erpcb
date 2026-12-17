@@ -1,6 +1,7 @@
 from django.db.models import Count, OuterRef, PositiveBigIntegerField, Subquery
 from django.db.models.functions import Coalesce
 
+from .access import visible_chats
 from .models import Message, ReadCursor
 
 
@@ -9,7 +10,7 @@ def unread_counts(request):
         user = request.user
         cursor = ReadCursor.objects.filter(chat_id=OuterRef("chat_id"), user=user)
         counts = (
-            Message.objects.filter(chat__members=user)
+            Message.objects.filter(chat__in=visible_chats(user))
             .exclude(author=user)
             .filter(pk__gt=Coalesce(Subquery(cursor.values("message_id")), 0, output_field=PositiveBigIntegerField()))
             .values("chat_id")

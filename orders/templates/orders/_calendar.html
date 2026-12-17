@@ -1,0 +1,37 @@
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <nav class="nav nav-pills gap-1" aria-label="Режим календаря">
+        {% for tab in tabs %}<a class="nav-link px-3 py-1{% if tab.key == mode %} active{% endif %}" href="{{ tab.url }}"
+            data-order-link{% if tab.key == mode %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+    </nav>
+    {% if calendar_settings and mode != 'gantt' and day_selected >= today %}
+    <a class="btn btn-sm btn-outline-secondary" data-order-command
+       href="{% url 'orders:calendar_day' %}?date={{ day_selected|date:'Y-m-d' }}">
+        <i class="ti ti-calendar-cog" aria-hidden="true"></i> Настроить рабочий день</a>
+    {% endif %}
+    {% if management and mode == 'gantt' %}
+    {% if selected_order %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring order=None %}">Все заказы</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" data-order-command href="{% url 'orders:calendar_orders_plan' %}">Планировать заказы</a>
+    {% endif %}
+    {% if management and mode == 'day' and selected_order %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:detail' selected_order %}?section=planning&amp;day={{ day_selected|date:'Y-m-d' }}">Ежедневный план заказа</a>
+    {% endif %}
+</div>
+{% url 'orders:calendar' as form_url %}
+{% include "orders/_calendar_filters.html" %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    {% if nav.previous %}<a class="btn btn-sm btn-outline-secondary" href="{{ nav.previous }}" data-order-link
+       aria-label="Предыдущий период"><i class="ti ti-chevron-left" aria-hidden="true"></i></a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ nav.today }}" data-order-link>Сегодня</a>
+    {% if nav.following %}<a class="btn btn-sm btn-outline-secondary" href="{{ nav.following }}" data-order-link
+       aria-label="Следующий период"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% endif %}
+    <h2 class="h5 mb-0">{{ first|date:'d.m.Y' }}{% if first != last %} – {{ last|date:'d.m.Y' }}{% endif %}</h2>
+</div>
+{% if valid %}
+    {% if mode == 'gantt' %}{% include "orders/_gantt.html" %}
+    {% else %}
+    <div class="{% if mode == 'day' %}vstack{% else %}production-calendar-grid{% endif %} gap-2">
+        {% for blank in month_offset %}<div class="production-calendar-blank" aria-hidden="true"></div>{% endfor %}
+        {% for cell in days %}{% include "orders/_calendar_day.html" %}{% endfor %}
+    </div>
+    {% endif %}
+{% endif %}

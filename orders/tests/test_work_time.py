@@ -180,6 +180,29 @@ class WorkTimeTests(ExecutionFixture, TestCase):
         with self.assertRaises(PermissionDenied):
             time_totals(actor=self.one)
 
+    def test_regular_correction_stays_within_order_and_membership(self):
+        # Заказ разрешён в 07:00, сотрудник вступил в команду позже.
+        member = self.order.members.get(user=self.one)
+        member.joined_at = self.moment(8)
+        member.save(update_fields=['joined_at'])
+        self.now = self.moment(8, 30)
+        self.call(start_task, task_id=self.task.pk)
+        self.now = self.moment(9)
+        self.call(finish_work, task_id=self.task.pk)
+        member.left_at = self.moment(9, 15)
+        member.save(update_fields=['left_at'])
+        self.now = self.moment(10)
+        interval = WorkInterval.objects.get()
+        args = dict(interval_id=interval.pk, start=self.moment(8, 30), end=self.moment(9), reason='Сверка')
+        for changes in (dict(start=self.moment(7, 30)), dict(end=self.moment(9, 30))):
+            with self.assertRaises(ValidationError):
+                self.call(correct_time, self.head, **(args | changes))
+        interval.refresh_from_db()
+        self.assertEqual((interval.start, interval.end), (args['start'], args['end']))
+        self.assertFalse(TimeCorrection.objects.exists())
+        self.call(correct_time, self.head, **(args | {'end': member.left_at}))
+        self.assertEqual(self.minutes(), 45)
+
 
 class JointTimeTests(ExecutionFixture, TestCase):
     def test_joint_labor(self):

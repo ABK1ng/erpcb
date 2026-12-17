@@ -1,4 +1,6 @@
 """Команда и назначения. Все изменения сериализуются по редакции заказа."""
+from contextlib import nullcontext
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -8,6 +10,7 @@ from custom_user.models import Position
 from orders.models import AreaPosition, OrderMember, OrderOperation, TaskAssignment, WorkInterval, WorkTask
 
 from .access import OrderAccess, active_employments, internal_links, internal_remaining
+from .chats import sync_order_chat_members
 from .common import concurrency_errors, event, lock_order
 from .exceptions import OrderServiceError
 
@@ -98,14 +101,18 @@ def _ids(values):
 @concurrency_errors
 @transaction.atomic
 def add_members(*, order_id, expected_revision, actor, user_ids):
+    from .notifications import track_work
+
     access = OrderAccess.for_user(actor)
     order = lock_order(order_id, expected_revision, access)
     access.require_locked('manage_team', order)
     ids = _ids(user_ids)
     if _candidates(order_id).filter(pk__in=ids).count() != len(ids):
         raise OrderServiceError('Сотрудник уже в команде или недоступен для добавления.')
-    for pk in sorted(ids):
-        order.members.create(user_id=pk)
+    with track_work(order):
+        for pk in sorted(ids):
+            order.members.create(user_id=pk)
+    sync_order_chat_members(order)
     event(order, actor, 'members_added', {}, {'users': sorted(ids)})
     return order
 
@@ -135,6 +142,7 @@ def remove_members(*, order_id, expected_revision, actor, member_ids):
     for member in members:
         member.left_at = now
         member.save(update_fields=['left_at'])
+    sync_order_chat_members(order)
     event(order, actor, 'members_removed', {'members': [m.pk for m in members]}, {})
     return order
 
@@ -167,22 +175,25 @@ def _assignable(order, access, task_ids):
 @concurrency_errors
 @transaction.atomic
 def set_task_queue(*, actor, order_id, expected_revision, task_ids, shared, member_ids=()):
+    from .notifications import track_work
+
     access = OrderAccess.for_user(actor)
     order = lock_order(order_id, expected_revision, access)
     access.require_locked('manage_tasks', order)
     tasks = _assignable(order, access, task_ids)
     assignments = TaskAssignment.objects.filter(task__in=tasks)
-    if shared:
-        if member_ids or any(task.is_rework for task in tasks):
-            raise OrderServiceError('Общая очередь доступна для основных заданий без списка исполнителей.')
-    else:
-        members = _members(order_id, member_ids, access)
-        others = assignments.exclude(member__in=members)
-        if WorkInterval.objects.filter(assignment__in=others, end=None).exists():
-            raise OrderServiceError('Сначала остановите работу исключаемых исполнителей.')
-        _assign(order, actor, tasks, members, preserve_existing=True)
-        others.update(enabled=False)
-    order.tasks.filter(pk__in=[task.pk for task in tasks]).update(shared_queue=shared)
+    with track_work(order) if shared else nullcontext():
+        if shared:
+            if member_ids or any(task.is_rework for task in tasks):
+                raise OrderServiceError('Общая очередь доступна для основных заданий без списка исполнителей.')
+        else:
+            members = _members(order_id, member_ids, access)
+            others = assignments.exclude(member__in=members)
+            if WorkInterval.objects.filter(assignment__in=others, end=None).exists():
+                raise OrderServiceError('Сначала остановите работу исключаемых исполнителей.')
+            _assign(order, actor, tasks, members, preserve_existing=True)
+            others.update(enabled=False)
+        order.tasks.filter(pk__in=[task.pk for task in tasks]).update(shared_queue=shared)
     event(order, actor, 'task_queue_changed', {}, {
         'tasks': [task.pk for task in tasks], 'shared': shared, 'members': list(member_ids),
     })
@@ -190,6 +201,8 @@ def set_task_queue(*, actor, order_id, expected_revision, task_ids, shared, memb
 
 
 def _assign(order, actor, tasks, members, *, preserve_existing=False):
+    from .notifications import publish
+
     ids = {task.pk for task in tasks}
     existing = TaskAssignment.objects.filter(task_id__in=ids, member__in=members)
     if not preserve_existing and existing.filter(enabled=True).exists():
@@ -197,10 +210,16 @@ def _assign(order, actor, tasks, members, *, preserve_existing=False):
     pairs = employee_area_pairs([member.user_id for member in members])
     if any((m.user_id, t.area_id) not in pairs for m in members for t in tasks):
         raise OrderServiceError('Исполнитель не работает на участке задания.')
+    added = {}
     for task in tasks:
         for member in members:
             assignment, created = TaskAssignment.objects.get_or_create(task=task, member=member)
-            if not created and not assignment.enabled:
+            if not created:
+                if assignment.enabled:
+                    continue
                 assignment.enabled = True
                 assignment.save(update_fields=['enabled'])
-    event(order, actor, 'tasks_assigned', {}, {'tasks': sorted(ids), 'members': [m.pk for m in members]})
+            added[member.user_id] = added.get(member.user_id, 0) + 1
+    record = event(order, actor, 'tasks_assigned', {}, {'tasks': sorted(ids), 'members': [m.pk for m in members]})
+    for user_id, count in added.items():
+        publish(order, 'tasks-assigned', f'event:{record.pk}', [user_id], f'Новых назначений: {count}.')

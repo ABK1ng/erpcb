@@ -189,9 +189,10 @@ class ProjectChatTests(TestCase):
         self.client.force_login(self.member)
         dashboard = self.client.get(reverse("dashboard"))
         self.assertContains(dashboard, "<span>Сообщения</span>", html=True)
-        self.assertContains(dashboard, (
-            '<span class="profile-menu-unread-count" id="profile-menu-unread-count" aria-hidden="true">3</span>'
-        ), html=True)
+        badge = ('<span class="profile-menu-unread-count" id="profile-menu-unread-count"'
+                 f' aria-hidden="true" data-unread-url="{unread_url}"')
+        self.assertContains(dashboard, f'{badge}>3</span>', html=True)
+        self.assertContains(dashboard, 'id="profile-unread-indicator" aria-hidden="true"></span>')
         self.assertContains(dashboard, "Непрочитанных сообщений: 3")
         self.assertNotContains(dashboard, "Чаты проекта")
         self.assertEqual(self.client.get(unread_url).json(), {
@@ -223,9 +224,7 @@ class ProjectChatTests(TestCase):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.post(read_url, {"message_id": first.pk}).status_code, 404)
         self.assertEqual(self.client.get(unread_url).json()["total"], 0)
-        self.assertContains(self.client.get(reverse("dashboard")), (
-            '<span class="profile-menu-unread-count" id="profile-menu-unread-count" aria-hidden="true" hidden>0</span>'
-        ), html=True)
+        self.assertContains(self.client.get(reverse("dashboard")), f'{badge} hidden>0</span>', html=True)
 
     def test_chat_list_previews_up_to_five_members(self):
         chat = self.create_chat()

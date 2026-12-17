@@ -217,11 +217,15 @@ def approve_version(*, version_id, expected_revision, actor, expected_active_id=
     if previous is not None:
         previous.equipment = version.equipment
         _archive(previous, actor, at=now, comment=f'Утверждена версия {version.number}.')
-    return _write_transition(
+    from .notifications import version_approved
+
+    version = _write_transition(
         version, actor, 'approve', EquipmentVersion.Status.APPROVED,
         approved_by_id=actor.pk, approved_at=now, equipment_name_snapshot=version.equipment.name,
         category_name_snapshot=version.equipment.category.name,
     )
+    version_approved(version)
+    return version
 
 
 @transaction.atomic

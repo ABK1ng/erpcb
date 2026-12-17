@@ -1,6 +1,7 @@
 (() => {
     const catalog = document.getElementById('order-catalog');
     const dashboard = document.getElementById('production-dashboard');
+    const calendar = document.getElementById('production-calendar');
     const detail = document.getElementById('order-detail');
     const feedback = document.getElementById('order-feedback');
     const dialog = document.getElementById('order-command-modal');
@@ -32,9 +33,9 @@
         loadingTarget?.removeAttribute('aria-busy');
         const controller = new AbortController();
         navigation = controller;
-        const target = catalog || dashboard || (replaceHeader ? detail : document.getElementById('order-sections'));
+        const target = catalog || dashboard || calendar || (replaceHeader ? detail : document.getElementById('order-sections'));
         loadingTarget = target;
-        const fragment = catalog ? 'catalog' : dashboard ? 'dashboard' : replaceHeader ? 'detail' : 'section';
+        const fragment = catalog ? 'catalog' : dashboard ? 'dashboard' : calendar ? 'calendar' : replaceHeader ? 'detail' : 'section';
         target.setAttribute('aria-busy', 'true');
         announce('Загрузка…');
         try {
@@ -126,7 +127,7 @@
             });
             if (response.status === 409 || response.status === 422) {
                 showForm(await response.text());
-                if (response.status === 409 && detail) {
+                if (response.status === 409 && (detail || calendar)) {
                     const retry = document.createElement('button');
                     retry.type = 'button';
                     retry.className = 'btn btn-sm btn-outline-secondary mt-2';
@@ -154,10 +155,48 @@
         }
     }
 
+    async function exportOrder(form) {
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        const error = form.querySelector('[data-order-export-error]');
+        const genericError = 'Не удалось скачать отчёт. Повторите попытку.';
+        button.disabled = true;
+        error.hidden = true;
+        try {
+            const response = await fetch(form.action);
+            if (!response.ok) {
+                if (response.status === 403) throw new Error('Нет доступа к отчёту.');
+                if (response.headers.get('Content-Type')?.includes('application/json')) {
+                    throw new Error((await response.json()).error || genericError);
+                }
+            }
+            const disposition = response.headers.get('Content-Disposition');
+            if (!response.ok || !disposition?.startsWith('attachment')) throw new Error(genericError);
+            const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+            const filename = encoded ? decodeURIComponent(encoded) : 'Производственный заказ.xlsx';
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+        } catch (failure) {
+            error.textContent = failure instanceof TypeError ? genericError : failure.message;
+            error.hidden = false;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     configureCreateForm(document);
     document.addEventListener('submit', (event) => {
         const form = event.target;
-        if (form.id === 'order-filters' || form.matches('[data-order-filters]')) {
+        if (form.matches('[data-order-export]')) {
+            event.preventDefault();
+            exportOrder(form);
+        } else if (form.id === 'order-filters' || form.matches('[data-order-filters]')) {
             event.preventDefault();
             const url = new URL(form.action);
             for (const [name, value] of new FormData(form)) {
@@ -194,7 +233,7 @@
             commandLink?.focus();
         });
     }
-    if (catalog || detail || dashboard || modal) {
+    if (catalog || detail || dashboard || calendar || modal) {
         document.addEventListener('click', (event) => {
             if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             const link = event.target.closest('a');

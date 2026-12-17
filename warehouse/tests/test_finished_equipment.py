@@ -3,10 +3,12 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, models, transaction
 from django.test import TestCase
 from django.urls import reverse
 
+from notifications.models import Notification
 from orders.models import ProductionOrder
 from orders.services.exceptions import OrderConflict, OrderServiceError
 from orders.tests.test_access import employee, marked_position
@@ -45,6 +47,48 @@ class FinishedEquipmentTests(InspectionFixture, TestCase):
 
     def receive(self):
         self.call(receive_finished_equipment, self.keeper, location_id=self.first.pk)
+
+    def test_order_chat_after_shipment(self):
+        chat = self.order.chat
+        detail = reverse('project_chats:detail', args=[chat.pk])
+        feed = reverse('project_chats:feed', args=[chat.pk])
+        self.client.force_login(self.inspector)
+        self.assertEqual(self.client.get(feed).status_code, 404)
+        self.client.force_login(self.keeper)
+        self.assertEqual(self.client.get(feed).status_code, 404)
+        self.accept()
+        self.client.force_login(self.inspector)
+        self.assertEqual(self.client.get(feed).status_code, 200)
+        self.client.force_login(self.keeper)
+        self.assertContains(self.client.get(detail), 'chat-composer')
+        self.assertEqual(self.client.post(detail, {
+            'body': 'Комплект на складе', 'files': SimpleUploadedFile('stock.txt', b'stock'),
+        }, HTTP_ACCEPT='application/json').status_code, 201)
+        message = chat.messages.get()
+        download = reverse('project_chats:download', args=[message.attachments.get().pk])
+        self.receive()
+        self.call(ship_finished_equipment, self.keeper)
+        page = self.client.get(detail)
+        self.assertContains(page, 'Переписка доступна для чтения')
+        self.assertContains(page, 'Комплект на складе')
+        self.assertNotContains(page, 'chat-composer')
+        self.assertContains(self.client.get(feed), 'data-read-only')
+        self.assertEqual(self.client.post(detail, {
+            'files': SimpleUploadedFile('shipped.txt', b'shipped'),
+        }).status_code, 403)
+        self.assertEqual(chat.messages.count(), 1)
+        self.assertEqual(b''.join(self.client.get(download).streaming_content), b'stock')
+        self.client.force_login(self.inspector)
+        unread = reverse('project_chats:unread')
+        self.assertEqual(self.client.get(unread).json()['total'], 1)
+        read = reverse('project_chats:read', args=[chat.pk])
+        page = self.client.get(detail)
+        self.assertContains(page, 'data-csrf-token="')
+        self.assertEqual(self.client.post(read, {'message_id': message.pk}).status_code, 204)
+        self.assertEqual(self.client.get(unread).json()['total'], 0)
+        self.client.force_login(self.keeper)
+        WarehouseAccess.objects.filter(position=self.store, operation=Operation.VIEW_GOODS).delete()
+        self.assertEqual(self.client.get(download).status_code, 404)
 
     def test_finished_warehouse_pages_and_commands_respect_warehouse_scope(self):
         self.accept()
@@ -111,6 +155,11 @@ class FinishedEquipmentTests(InspectionFixture, TestCase):
             'after__status', flat=True,
         )), ['released', 'production', 'inspection', 'accepted', 'stored', 'shipped'])
         self.assertEqual(GoodsMovement.objects.count(), goods_count)
+        rows = Notification.objects.filter(object_id=self.order.pk)
+        self.assertTrue(rows.filter(event_type='inspection-accepted', recipient=self.keeper).exists())
+        for kind in ('stock-received', 'shipped'):
+            self.assertTrue(rows.filter(event_type=kind, recipient=self.head).exists())
+            self.assertFalse(rows.filter(event_type=kind, recipient=self.one).exists())
 
     def test_customer_order_and_warehouse_scope(self):
         self.make_order('6.2-отгрузка', customer='Заказчик')
