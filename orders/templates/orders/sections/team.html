@@ -1,0 +1,37 @@
+<section class="card card-body" data-order-selection>
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <h2 class="h5 mb-0">Команда заказа</h2>
+        <div class="d-flex flex-wrap gap-2">
+            {% if 'manage_team' in rights %}
+            <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'team-add' %}" data-order-command><i class="ti ti-user-plus" aria-hidden="true"></i> Добавить сотрудников</a>
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'orders:manage' order.pk 'team-remove' %}" data-order-command data-order-use-selection>Исключить сотрудников</a>
+            {% endif %}
+            {% if area_settings %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:configuration' 'areas' %}">Должности по участкам</a>{% endif %}
+        </div>
+    </div>
+    {% include "orders/management/filters.html" %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr>
+            {% if 'manage_team' in rights %}<th><input type="checkbox" class="form-check-input" data-order-select-all aria-label="Выбрать всех на странице"></th>{% endif %}
+            <th>Сотрудник</th><th>Должности и участки</th><th>Участие</th><th>Задания</th>
+            {% if 'personal_time' in rights %}<th>Активная работа</th>{% endif %}
+        </tr></thead>
+        <tbody>{% for row in rows %}{% with member=row.member %}<tr>
+            {% if 'manage_team' in rights %}<td>{% if not member.left_at %}
+                <input type="checkbox" class="form-check-input" name="member_ids" value="{{ member.pk }}" data-order-select aria-label="Выбрать {{ member.user.get_full_name|default:member.user.username }}">
+            {% endif %}</td>{% endif %}
+            <th scope="row">{{ member.user.get_full_name|default:member.user.username }}</th>
+            <td>{{ row.positions|join:', '|default:'—' }}<div class="small text-body-secondary">{{ row.areas|join:', '|default:'—' }}</div></td>
+            <td>{% if member.left_at %}Исключён {{ member.left_at|date:'d.m.Y H:i' }}{% else %}В команде{% endif %}
+                <div class="small text-body-secondary">С {{ member.joined_at|date:'d.m.Y H:i' }}</div></td>
+            <td>{% for assignment in member.task_assignments %}
+                <div>№ {{ assignment.task_id }} · {{ assignment.task.area.name }} · {{ assignment.task.get_status_display }}{% if not assignment.enabled %} · назначение снято{% endif %}</div>
+                {% empty %}—{% endfor %}</td>
+            {% if 'personal_time' in rights %}<td>{% if row.active %}
+                <a href="{% url 'orders:detail' row.active.assignment.task.order_id %}?section=time">Заказ № {{ row.active.assignment.task.order.warehouse_order.number }}</a>
+                · {{ row.active.assignment.task.area.name }} с {{ row.active.start|date:'d.m.Y H:i' }}
+                {% else %}—{% endif %}</td>{% endif %}
+        </tr>{% endwith %}{% empty %}<tr><td colspan="6">Сотрудников нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_pagination.html" %}
+</section>

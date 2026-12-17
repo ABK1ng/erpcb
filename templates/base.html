@@ -1,4 +1,4 @@
-{% load static nav chat_unread equipment_nav %}
+{% load static nav chat_unread equipment_nav orders_nav %}
 <!DOCTYPE html>
 <html lang="ru" data-bs-theme="light">
 <head>
@@ -43,7 +43,8 @@
             </a>
         </div>
 
-        {% if warehouse_access.capabilities %}
+        {% finished_equipment_menu_visible as show_finished %}
+        {% if warehouse_access.capabilities or show_finished %}
         <div class="nav-section" data-color="orange">
             <div class="sidebar-section-label">Склад</div>
             <a class="nav-link {% nav_active 'warehouse:index' %}" href="{% url 'warehouse:index' %}" title="Главная склада">
@@ -62,6 +63,12 @@
                 <span class="nav-label">Остатки товара</span>
             </a>
             {% endif %}
+            {% if show_finished %}
+            <a class="nav-link {% nav_active 'warehouse:finished' 'warehouse:finished_history' %}" href="{% url 'warehouse:finished' %}" title="Готовая продукция">
+                <i class="ti ti-package-export nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Готовая продукция</span>
+            </a>
+            {% endif %}
             {% if warehouse_access.capabilities.view_metal_journal or warehouse_access.capabilities.view_goods_journal %}
             <a class="nav-link {% nav_active 'warehouse:movements' 'warehouse:metal_movements' 'warehouse:goods_movements' %}" href="{% url 'warehouse:movements' %}" title="Движения">
                 <i class="ti ti-arrows-exchange nav-icon" aria-hidden="true"></i>
@@ -78,13 +85,57 @@
         {% endif %}
 
         {% equipment_catalog_visible as show_equipment %}
-        {% if show_equipment %}
+        {% orders_catalog_visible as show_orders %}
+        {% orders_workspace_visible as show_workspace %}
+        {% orders_management_visible 'inspection' as show_inspection %}
+        {% orders_management_visible 'analytics' as show_production_dashboard %}
+        {% orders_management_visible 'manage_area_positions' as show_area_settings %}
+        {% orders_management_visible 'manage_checklist' as show_checklist_settings %}
+        {% if show_equipment or show_orders %}
         <div class="nav-section" data-color="blue">
             <div class="sidebar-section-label">Заказы</div>
+            {% if show_orders %}
+            <a class="nav-link{% if request.resolver_match.namespace == 'orders' and request.resolver_match.url_name != 'workspace' and request.resolver_match.url_name != 'production' %} active{% endif %}" href="{% url 'orders:catalog' %}" title="Заказы"{% if request.resolver_match.namespace == 'orders' and request.resolver_match.url_name != 'workspace' and request.resolver_match.url_name != 'production' %} aria-current="true"{% endif %}>
+                <i class="ti ti-clipboard-list nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Заказы</span>
+            </a>
+            {% endif %}
+            {% if show_production_dashboard %}
+            <a class="nav-link {% nav_active 'orders:production' %}" href="{% url 'orders:production' %}" title="Аналитика производства">
+                <i class="ti ti-chart-bar nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Аналитика производства</span>
+            </a>
+            {% endif %}
+            {% if show_workspace %}
+            <a class="nav-link{% if request.resolver_match.url_name == 'workspace' %} active{% endif %}" href="{% url 'orders:workspace' %}" title="Моя работа"{% if request.resolver_match.url_name == 'workspace' %} aria-current="page"{% endif %}>
+                <i class="ti ti-tools nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Моя работа</span>
+            </a>
+            {% endif %}
+            {% if show_inspection %}
+            <a class="nav-link {% nav_active 'orders:inspection_queue' %}" href="{% url 'orders:inspection_queue' %}" title="Очередь ОТК">
+                <i class="ti ti-clipboard-check nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Очередь ОТК</span>
+            </a>
+            {% endif %}
+            {% if show_area_settings %}
+            <a class="nav-link" href="{% url 'orders:configuration' 'areas' %}" title="Должности по участкам">
+                <i class="ti ti-users-group nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Должности по участкам</span>
+            </a>
+            {% endif %}
+            {% if show_checklist_settings %}
+            <a class="nav-link" href="{% url 'orders:configuration' 'checklist' %}" title="Лист проверки ОТК">
+                <i class="ti ti-list-check nav-icon" aria-hidden="true"></i>
+                <span class="nav-label">Лист проверки ОТК</span>
+            </a>
+            {% endif %}
+            {% if show_equipment %}
             <a class="nav-link{% if request.resolver_match.namespace == 'equipment' %} active{% endif %}" href="{% url 'equipment:catalog' %}" title="Шаблоны оборудования"{% if request.resolver_match.namespace == 'equipment' %} aria-current="true"{% endif %}>
                 <i class="ti ti-settings nav-icon" aria-hidden="true"></i>
                 <span class="nav-label">Шаблоны оборудования</span>
             </a>
+            {% endif %}
         </div>
         {% endif %}
 

@@ -29,4 +29,5 @@ urlpatterns = [
     path('chats/', include('project_chats.urls')),
     path('warehouse/', include('warehouse.urls')),
     path('equipment/', include('equipment.urls')),
+    path('orders/', include('orders.urls')),
 ]

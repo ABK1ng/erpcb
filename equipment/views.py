@@ -274,6 +274,10 @@ def _can_run_version_action(access, version, action, permission, *, check_status
 @_require_equipment_permissions(VIEW_TEMPLATES)
 def equipment_photo(request, pk, size):
     equipment, _ = _equipment_version(pk)
+    return equipment_photo_response(equipment, size)
+
+
+def equipment_photo_response(equipment, size):
     field = {'full': equipment.photo, 'thumbnail': equipment.photo_thumbnail}.get(size)
     if not field:
         raise Http404

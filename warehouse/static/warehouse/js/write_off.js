@@ -243,7 +243,7 @@
         load(async signal => {
             const [types, orders] = await Promise.allSettled([
                 get(form.dataset.typesUrl, {}, signal),
-                get(form.dataset.ordersUrl, {}, signal),
+                get(form.dataset.ordersUrl, {operation: 'write_off_metal'}, signal),
             ]);
             signal.throwIfAborted();
             if (orders.status === 'fulfilled') {

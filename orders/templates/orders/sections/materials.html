@@ -1,0 +1,59 @@
+<section class="card card-body">
+    <h2 class="h5">Материалы и комплектующие</h2>
+    {% if page.object_list %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Номенклатура и позиции</th><th>Ед.</th><th>Норма</th>
+            {% if 'materials' in rights %}<th>Списано всего</th><th>Из них отходы</th>{% endif %}
+            <th>Остаток на складе</th>{% if 'materials' in rights %}<th>Осталось получить</th>{% endif %}<th>Дефицит</th>
+            {% if 'material_report' in rights %}<th>Перерасход</th>{% endif %}<th>Состояние</th></tr></thead>
+        <tbody>{% for row, issues in page %}<tr>
+            <th scope="row" class="text-break">{{ row.nomenclature|default:'Без складской номенклатуры' }}
+                {% for name, drawing in row.names %}<span class="d-block small fw-normal">{{ name }}{% if drawing %} · {{ drawing }}{% endif %}</span>{% endfor %}
+            </th>
+            <td>{{ row.unit|default:'—' }}</td><td>{{ row.required|floatformat:'-3'|default:'—' }}</td>
+            {% if 'materials' in rights %}<td>{{ row.actual|floatformat:'-3'|default:'—' }}</td><td>{{ row.waste|floatformat:'-3'|default:'—' }}</td>{% endif %}
+            <td>{{ row.stock|floatformat:'-3'|default:'—' }}</td>
+            {% if 'materials' in rights %}<td>{{ row.remaining|floatformat:'-3'|default:'—' }}</td>{% endif %}
+            <td{% if row.deficit > 0 %} class="text-danger fw-semibold"{% endif %}>{{ row.deficit|floatformat:'-3'|default:'—' }}</td>
+            {% if 'material_report' in rights %}<td>{{ row.overrun|floatformat:'-3'|default:'—' }}</td>{% endif %}
+            <td>
+                {% for issue in issues %}<span class="d-block small">{{ issue }}</span>{% endfor %}
+                {% if row.component_received is not None %}<span class="small">Получено {{ row.component_received|floatformat:'-3' }} из {{ row.component_required|floatformat:'-3' }}</span>
+                {% elif row.deficit > 0 %}<span class="small text-danger">Дефицит</span>
+                {% elif row.deficit == 0 %}<span class="small text-success">Дефицита нет</span>
+                {% elif not issues %}Недостаточно данных{% endif %}
+            </td>
+        </tr>{% endfor %}</tbody>
+    </table></div><p class="small text-body-secondary mb-0 mt-2">Прочерк означает, что показатель неизвестен или недоступен.</p>
+    {% include "orders/_pagination.html" %}
+    {% else %}<p class="text-body-secondary mb-0">Потребности по заказу отсутствуют.</p>{% endif %}
+</section>
+{% if component_allocation or allocation_conflicts %}
+<section class="card card-body mt-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <h2 class="h5">Явное распределение комплектующих по позициям</h2>
+        {% if 'allocate_components' in rights %}<a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'allocate' %}" data-order-command>Распределить</a>{% endif %}
+    </div>
+    {% if allocation_conflicts %}<p class="small text-warning-emphasis">Спорных распределений {{ allocation_conflicts }}</p>{% endif %}
+    {% if component_allocation %}<div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Позиция</th><th>Норма позиции</th><th>Получено по заказу</th><th>Выделено позиции</th><th>Свободно по заказу</th><th>Списания</th></tr></thead>
+        <tbody>{% for row in component_allocation %}<tr>
+            <td>{{ row.position.name }}{% if row.position.drawing_number %} · {{ row.position.drawing_number }}{% endif %}</td>
+            <td>{{ row.required|floatformat:'-3' }} {{ row.unit }}</td><td>{{ row.received|floatformat:'-3'|default:'—' }}</td>
+            <td>{{ row.assigned|floatformat:'-3' }}</td><td>{{ row.free|floatformat:'-3'|default:'—' }}</td>
+            <td><details><summary>Списания и распределения</summary>
+                {% for movement_id, amount, free in row.moves %}
+                <div>№ {{ movement_id }} · {{ amount|floatformat:'-3' }} · свободно {{ free|floatformat:'-3' }}
+                    {% if 'allocate_components' in rights %}
+                    <a href="{% url 'orders:manage' order.pk 'allocate' %}?requirement_id={{ row.pk }}&amp;movement_id={{ movement_id }}" data-order-command>Распределить</a>
+                    {% endif %}
+                </div>{% empty %}<div>Списаний нет.</div>{% endfor %}
+                {% for movement_id, quantity, conflict, valid in row.pairs %}
+                <div>Выделено из № {{ movement_id }} · {{ quantity|floatformat:'-3' }}{% if conflict %} · требуется сверка{% endif %}
+                    {% if valid and 'allocate_components' in rights %}
+                    <a href="{% url 'orders:manage' order.pk 'allocate' %}?requirement_id={{ row.pk }}&amp;movement_id={{ movement_id }}" data-order-command>Изменить</a>
+                    {% endif %}
+                </div>{% endfor %}
+            </details></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+</section>{% endif %}

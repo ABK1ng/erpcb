@@ -1,0 +1,12 @@
+<section class="card card-body">
+    <h2 class="h5">История заказа</h2>
+    {% if history_rows %}<div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Время</th><th>Событие</th>{% if 'team' in rights %}<th>Автор</th>{% endif %}<th>Изменения</th></tr></thead>
+        <tbody>{% for occurred_at, label, author, changes in history_rows %}
+        <tr><td>{{ occurred_at|date:'d.m.Y H:i' }}</td><td>{{ label }}</td>
+            {% if 'team' in rights %}<td>{{ author.get_full_name|default:author.username }}</td>{% endif %}
+            <td class="text-break">{% for field, before, after in changes %}<div><strong>{{ field }}</strong> {{ before|default_if_none:'—' }} → {{ after|default_if_none:'—' }}</div>{% empty %}—{% endfor %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="text-body-secondary mb-0">Событий пока нет.</p>{% endif %}
+    {% include "orders/_pagination.html" %}
+</section>

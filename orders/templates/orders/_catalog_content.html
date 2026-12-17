@@ -1,0 +1,47 @@
+<section class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-3" aria-label="Показатели заказов">
+    {% for label, value, icon in indicators %}
+    <div class="col"><div class="card h-100"><div class="card-body d-flex align-items-center gap-2 p-2 p-md-3">
+        <i class="ti ti-{{ icon }} fs-4 text-success" aria-hidden="true"></i>
+        <div><div class="small text-body-secondary">{{ label }}</div><strong>{{ value }}</strong></div>
+    </div></div></div>
+    {% endfor %}
+</section>
+<form method="get" action="{% url 'orders:catalog' %}" id="order-filters" class="card card-body mb-3" aria-label="Фильтры заказов">
+    <div class="row g-2 align-items-start">
+        {% for field in filters %}
+        <div class="col-12 col-sm-6 col-xl">
+            <label class="form-label small fw-semibold mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}{{ field.errors }}
+        </div>
+        {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-primary btn-sm"><i class="ti ti-search" aria-hidden="true"></i> Применить</button>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'orders:catalog' %}" data-order-link>Сбросить</a>
+    </div>
+</form>
+{% if rows %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-3">
+    {% for row in rows %}{% with order=row.order equipment=row.order.version.equipment %}
+    <article class="col"><div class="card h-100 border-start border-{{ row.tone }} border-3">
+        <div class="card-body">
+            <div class="d-flex gap-2 align-items-start mb-3">
+                {% if equipment.photo %}{% include "orders/_photo.html" with size="thumbnail" %}
+                {% else %}<span class="equipment-icon"><i class="ti ti-settings" aria-hidden="true"></i></span>{% endif %}
+                <div class="text-break">
+                    <h2 class="h6 mb-1"><a href="{% url 'orders:detail' order.pk %}">№ {{ order.warehouse_order.number }} · {{ order.equipment_name }}</a></h2>
+                    <div class="small text-body-secondary">Версия {{ order.version_number }} · {{ order.get_purpose_display }}</div>
+                </div>
+            </div>
+            {% include "orders/_status.html" with tone=row.tone overdue=row.overdue %}
+            <dl class="row small mt-3 mb-0 text-break">
+                {% if show_customer %}<dt class="col-6">Заказчик</dt><dd class="col-6">{{ order.customer|default:'—' }}</dd>
+                <dt class="col-6">План отгрузки</dt><dd class="col-6">{{ order.planned_shipping|date:'d.m.Y'|default:'Не назначен' }}</dd>{% endif %}
+                <dt class="col-6">Основные операции</dt><dd class="col-6 mb-0">{% if row.progress is not None %}{{ row.progress }} %{% else %}—{% endif %}</dd>
+            </dl>
+        </div>
+    </div></article>
+    {% endwith %}{% endfor %}
+</div>
+{% include "orders/_pagination.html" %}
+{% else %}<p class="card card-body text-body-secondary">Заказы по выбранным условиям не найдены.</p>{% endif %}

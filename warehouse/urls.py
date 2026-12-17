@@ -1,12 +1,15 @@
 from django.urls import path, include
 from django.views.generic import RedirectView
-from . import inventory_views, material_match_views, views
+from . import finished_views, inventory_views, material_match_views, views
 
 app_name = 'warehouse'
 
 urlpatterns = [
     # Главная склада
     path('', views.WarehouseIndexView.as_view(), name='index'),
+    path('finished/', finished_views.index, name='finished'),
+    path('finished/<int:pk>/history/', finished_views.history, name='finished_history'),
+    path('finished/<int:pk>/<slug:action>/', finished_views.command, name='finished_command'),
     path('material-grades/', material_match_views.grade_matches, name='grade_matches'),
     path('material-grades/new/', material_match_views.grade_match_editor, name='grade_match_create'),
     path('material-grades/<int:pk>/', material_match_views.grade_match_editor, name='grade_match_edit'),

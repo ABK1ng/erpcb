@@ -90,7 +90,7 @@
                 apiGet('marks/'),
                 apiGet('nomenclatures/', { kind: currentKind }),
                 apiGet('warehouses/'),
-                apiGet('orders/'),
+                apiGet('orders/', {operation: 'receive_metal'}),
             ]);
             DB.types = types.items;
             DB.marks = marks.items;

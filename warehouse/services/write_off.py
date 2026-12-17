@@ -3,9 +3,10 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from warehouse.models import MetalPiece, MetalMovement
+from warehouse.models import MetalPiece, MetalMovement, WarehouseOperation
 
 from .metal_calc import mm_to_kg
+from .order_access import require_order_operation
 from .stock_lock import require_stock_available
 
 
@@ -33,6 +34,7 @@ def write_off_piece(
     if not user:
         raise ValidationError('Не указан пользователь (user)')
 
+    require_order_operation(user, order, WarehouseOperation.WRITE_OFF_METAL, piece.warehouse_id)
     require_stock_available(piece.warehouse_id)
     piece = MetalPiece.objects.select_for_update(of=('self',)).select_related(
         'nomenclature__kind', 'nomenclature__mark'
@@ -134,7 +136,7 @@ def write_off_piece(
     if is_empty:
         piece.delete()
     elif piece.is_below_threshold:
-        movements.append(_make_waste(piece, user, comment))
+        movements.append(_make_waste(piece, user, comment, order))
         piece.delete()
     else:
         piece.full_clean()
@@ -164,7 +166,7 @@ def _write_off_sheet_cut(piece, cut, user, order, comment):
             width_mm=rest_width, height_mm=rest_height,
         )
         if remainder.is_below_threshold:
-            movements.append(_make_waste(remainder, user, comment))
+            movements.append(_make_waste(remainder, user, comment, order))
         elif not kept_original:
             piece.width_mm, piece.height_mm = rest_width, rest_height
             piece.full_clean()
@@ -199,7 +201,7 @@ def _make_write_off(
     return m
 
 
-def _make_waste(piece, user, comment) -> MetalMovement:
+def _make_waste(piece, user, comment, order) -> MetalMovement:
     """Списать остаток в отходы (кусок стал короче порога)."""
     if piece.nomenclature.kind.name == 'Лист':
         length_mm = 1
@@ -220,7 +222,7 @@ def _make_waste(piece, user, comment) -> MetalMovement:
         width_mm=width_mm,
         height_mm=height_mm,
         weight_kg=weight_kg,
-        order=None,  # waste не привязан к заказу (см. ранее)
+        order=order if order and hasattr(order, 'production_order') else None,
         user_ref=user,
         comment=(comment + ' [остаток в отходы]').strip() if comment else 'остаток в отходы',
     )

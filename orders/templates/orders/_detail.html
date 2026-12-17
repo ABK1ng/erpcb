@@ -1,0 +1,24 @@
+<header class="card card-body mb-3">
+    <div class="d-flex align-items-start gap-3 mb-3">
+        {% if order.version.equipment.photo %}{% include "orders/_photo.html" with size="full" %}{% endif %}
+        <div class="text-break">
+            <h1 class="h3 fw-bold mb-1">№ {{ order.warehouse_order.number }} · {{ order.equipment_name }}</h1>
+            <p class="small text-body-secondary mb-2">Версия {{ order.version_number }} · {{ order.get_purpose_display }}</p>
+            {% include "orders/_status.html" %}
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-3 small mb-2">
+        {% if 'customer' in rights %}
+        <span><strong>Заказчик</strong> {{ order.customer|default:'—' }}</span>
+        <span><strong>План отгрузки</strong> {{ order.planned_shipping|date:'d.m.Y'|default:'Не назначен' }}</span>
+        {% endif %}
+    </div>
+    {% if 'edit' in rights or 'release' in rights or 'convert_to_stock' in rights %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        {% if 'edit' in rights %}<a class="btn btn-sm btn-outline-secondary" data-order-command href="{% url 'orders:edit' order.pk %}"><i class="ti ti-edit" aria-hidden="true"></i> Редактировать</a>{% endif %}
+        {% if 'release' in rights %}<a class="btn btn-sm btn-primary" data-order-command href="{% url 'orders:release' order.pk %}">Разрешить производство</a>{% endif %}
+        {% if 'convert_to_stock' in rights %}<a class="btn btn-sm btn-outline-secondary" data-order-command href="{% url 'orders:convert_to_stock' order.pk %}">Перевести на склад</a>{% endif %}
+    </div>
+    {% endif %}
+</header>
+<div id="order-sections" aria-live="polite">{% include "orders/_sections.html" %}</div>

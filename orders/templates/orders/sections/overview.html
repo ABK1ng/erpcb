@@ -1,0 +1,109 @@
+{% load l10n %}
+{% if overview_period %}
+    {% url 'orders:detail' order.pk as action %}
+    {% include "orders/_dashboard_filters.html" with filters=overview_period form_url=action %}
+{% endif %}
+<div class="row g-3">
+    {% if summary %}
+    <div class="col-12 col-lg-7"><section class="card card-body h-100">
+        <h2 class="h5">Готовность оборудования</h2>
+        <dl class="row mb-0">
+            <dt class="col-sm-6"><a href="?section=tasks" data-order-link>Основные операции</a></dt>
+            <dd class="col-sm-6">
+                {% if summary.data.planned_operations %}
+                {{ summary.data.completed_operations }} из {{ summary.data.planned_operations }} · {{ summary.data.operation_percent }} %
+                {% if 'execution_unknown' in summary.data.reasons %}<span class="small text-body-secondary">Подтверждённый минимум</span>{% endif %}
+                <div class="progress mt-1" aria-hidden="true"><div class="progress-bar bg-success" style="width:{{ summary.data.operation_percent|unlocalize }}%"></div></div>
+                {% else %}Нет данных об операциях{% endif %}
+            </dd>
+            <dt class="col-sm-6"><a href="?section=structure" data-order-link>Подтверждённо изготовленные детали</a></dt>
+            <dd class="col-sm-6">{{ summary.data.confirmed_parts }} из {{ summary.data.planned_parts }}{% if summary.data.manufactured_parts is None %}<div class="small text-body-secondary">Точный выпуск неизвестен</div>{% endif %}</dd>
+            <dt class="col-sm-6"><a href="?section=structure" data-order-link>Подтверждённо готовые узлы</a></dt>
+            <dd class="col-sm-6">{{ confirmed_assemblies }} из {{ total_assemblies|floatformat:'0' }}</dd>
+            <dt class="col-sm-6"><a href="?section=materials" data-order-link>Комплектация</a></dt><dd class="col-sm-6">{{ summary.components }}</dd>
+            <dt class="col-sm-6">{% if 'tasks' in rights %}<a href="?section=rework&amp;state_open=1" data-order-link>Открытые доработки</a>{% else %}Открытые доработки{% endif %}</dt>
+            <dd class="col-sm-6">{{ summary.data.open_reworks }}</dd>
+            {% if 'tasks' in rights %}
+            <dt class="col-sm-6"><a href="?section=rework&amp;state=completed" data-order-link>Завершённые доработки</a></dt>
+            <dd class="col-sm-6">{{ reworks_done }}</dd>
+            {% endif %}
+            <dt class="col-sm-6">{% if 'inspection' in rights %}<a href="?section=inspection" data-order-link>Готовность к приёмке ОТК</a>{% else %}Готовность к приёмке ОТК{% endif %}</dt>
+            <dd class="col-sm-6">
+                {% if order.status == 'accepted' or order.status == 'stored' or order.status == 'shipped' %}ОТК пройден
+                {% elif order.status == 'inspection' %}На приёмке
+                {% elif ready_for_inspection and 'tasks' in rights %}Готов к передаче
+                {% elif ready_for_inspection %}Состав готов к проверке
+                {% else %}Готовность к ОТК не подтверждена{% endif %}
+            </dd>
+        </dl>
+        {% if inspection_reasons %}<ul class="small text-body-secondary mb-0">{% for issue in inspection_reasons %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+    </section></div>
+    {% endif %}
+    <div class="col-12 {% if summary %}col-lg-5{% endif %}"><section class="card card-body h-100">
+        <h2 class="h5">Основные сроки</h2>
+        <dl class="row mb-0">
+            <dt class="col-sm-6">Создание</dt><dd class="col-sm-6">{{ order.created_at|date:'d.m.Y H:i' }}</dd>
+            <dt class="col-sm-6">Разрешение</dt><dd class="col-sm-6">{{ order.released_at|date:'d.m.Y H:i'|default:'—' }}</dd>
+            <dt class="col-sm-6">Начало производства</dt><dd class="col-sm-6">{{ order.started_at|date:'d.m.Y H:i'|default:'—' }}</dd>
+            {% if 'customer' in rights %}
+            <dt class="col-sm-6">План отгрузки</dt><dd class="col-sm-6">{{ order.planned_shipping|date:'d.m.Y'|default:'Не назначен' }}</dd>
+            <dt class="col-sm-6">Фактическая отгрузка</dt><dd class="col-sm-6">{{ order.shipped_at|date:'d.m.Y H:i'|default:'—' }}</dd>
+            {% endif %}
+        </dl>
+        {% if 'edit' in rights and order.notes %}<h3 class="h6 mt-3">Примечание</h3><div class="text-break">{{ order.notes|linebreaksbr }}</div>{% endif %}
+    </section></div>
+    {% if summary %}
+    {% if assembly_page.object_list %}
+    <div class="col-12"><section class="card card-body" id="overview-assemblies" tabindex="-1">
+        <h2 class="h5">Сборочные узлы верхнего уровня</h2>
+        <div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Узел</th><th>Подтверждённо готово</th><th>Состояние</th></tr></thead>
+            <tbody>{% for node in assembly_page %}<tr>
+                <td><a href="?section=structure&amp;position={{ node.pk }}" data-order-link>{{ node.name }}{% if node.drawing_number %} · {{ node.drawing_number }}{% endif %}</a></td>
+                <td>{{ node.ready_quantity }} из {{ node.effective_quantity|floatformat:'0' }}</td>
+                <td>{{ node.state }}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% include "orders/_dashboard_pages.html" with page=assembly_page param="assemblies_page" anchor="overview-assemblies" %}
+    </section></div>
+    {% endif %}
+    <div class="col-12 col-lg-7"><section class="card card-body h-100">
+        <h2 class="h5">Производственные участки</h2>
+        {% if areas %}<div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Участок</th><th>План</th><th>Подтверждено</th></tr></thead>
+            <tbody>{% for name, area_id, area in areas %}<tr><td>{% if 'tasks' in rights %}<a href="?section=tasks&amp;area={{ area_id }}" data-order-link>{{ name }}</a>{% else %}{{ name }}{% endif %}</td><td>{{ area.planned }}</td>
+                <td>{{ area.done }}{% if area.unknown %}<div class="small text-body-secondary">Часть результатов неизвестна</div>{% endif %}</td></tr>{% endfor %}</tbody>
+        </table></div>{% else %}<p class="text-body-secondary mb-0">Нет данных об участках.</p>{% endif %}
+    </section></div>
+    <div class="col-12 col-lg-5"><section class="card card-body h-100">
+        <h2 class="h5">{% if 'external_history' in rights %}<a href="?section=external" data-order-link>Сторонняя обработка</a>{% else %}Сторонняя обработка{% endif %}</h2>
+        {% if external %}<dl class="row mb-0">{% for label, count in external %}<dt class="col-8">{{ label }}</dt><dd class="col-4">{{ count }}</dd>{% endfor %}</dl>
+        {% else %}<p class="text-body-secondary mb-0">Операций сторонней обработки нет.</p>{% endif %}
+    </section></div>
+    {% endif %}
+    {% if show_deficits %}
+    <div class="col-12 col-lg-7"><section class="card card-body h-100">
+        <h2 class="h5"><a href="?section=materials&amp;deficit=1" data-order-link>Дефицит материалов</a></h2>
+        <ul class="list-unstyled mb-0">
+            {% for row in deficits %}
+                <li><a href="?section=materials&amp;catalog={{ row.catalog }}&amp;material={{ row.nomenclature_id }}&amp;deficit=1" data-order-link>{{ row.nomenclature }}</a> · {{ row.deficit|floatformat:'-3' }} {{ row.unit }}</li>
+            {% empty %}<li class="text-body-secondary">По доступным данным дефицит не подтверждён.</li>{% endfor %}
+        </ul>
+    </section></div>
+    {% endif %}
+    {% for chart in overview_charts %}
+    <div class="col-12 col-lg-6">{% include "orders/_dashboard_chart.html" %}</div>
+    {% endfor %}
+    {% if overview_time %}
+    <div class="col-12">
+        {% if 'personal_time' in rights %}
+        {% include "orders/_dashboard_labor.html" with page=labor_page total=overview_time.seconds labor_title="Трудозатраты заказа" %}
+        {% else %}
+        {% include "orders/_dashboard_labor.html" with page=labor_page total=overview_time.seconds labor_title="Мои трудозатраты" %}
+        {% endif %}
+    </div>
+    {% endif %}
+    {% if 'planning' in rights %}
+    <div class="col-12">{% include "orders/_dashboard_stages.html" with page=stage_summary param="overview_stages_page" %}</div>
+    {% endif %}
+</div>

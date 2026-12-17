@@ -1,0 +1,11 @@
+<div class="card card-body">
+    <div class="mb-3"><a class="btn btn-sm btn-primary" href="{% url 'orders:configure_new' 'checklist' %}" data-order-command>Добавить пункт</a></div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Порядок</th><th>Пункт проверки</th><th>Обязательный</th><th>Состояние</th><th>Действие</th></tr></thead>
+        <tbody>{% for item in items %}<tr>
+            <td>{{ item.display_order }}</td><td>{{ item.text }}</td><td>{{ item.required|yesno:'Да,Нет' }}</td>
+            <td>{{ item.active|yesno:'Действует,Отключён' }}</td>
+            <td><a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:configure' 'checklist' item.pk %}" data-order-command>Изменить</a></td>
+        </tr>{% empty %}<tr><td colspan="5">Лист проверки пуст.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>

@@ -35,6 +35,7 @@ from warehouse.serializers import (
     WriteOffResponseSerializer,
 )
 from warehouse.services.write_off import write_off_piece
+from warehouse.services.order_access import journal_movements
 
 
 class WarehouseAPIView(APIView):
@@ -159,9 +160,9 @@ class MetalMovementsAPI(WarehouseAPIView):
     def get(self, request):
         access = warehouse_permissions(request)
         access.require(Operation.JOURNAL_METAL)
-        qs = MetalMovement.objects.select_related(
+        qs = journal_movements(MetalMovement.objects.all(), access, Operation.JOURNAL_METAL).select_related(
             'nomenclature', 'warehouse', 'order', 'user_ref',
-        ).filter(warehouse__in=access.warehouses(Operation.JOURNAL_METAL)).order_by('-created_at')
+        ).order_by('-created_at')
 
         mtype = request.query_params.get('type')
         if mtype:

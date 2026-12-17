@@ -1,0 +1,70 @@
+{% load l10n %}
+{% with task=row.task %}
+<article class="card{% if row.active %} border-success{% endif %}" id="work-task-{{ task.pk }}">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+            <h3 class="h6 mb-0 text-break">№ {{ task.order.warehouse_order.number }} · {{ task.order.equipment_name }}</h3>
+            <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>
+        </div>
+        <div class="my-2 text-break">
+            <a href="{% url 'orders:detail' task.order_id %}?section=structure{% if task.assembly_id %}&amp;position={{ task.assembly_id }}{% endif %}">{{ task.assembly.name|default:'Состав оборудования' }}</a>
+            · {{ task.area.name }}{% if task.is_rework %} · Доработка{% endif %}
+            {% if not row.personal %} · Общая очередь{% endif %}
+        </div>
+        <p class="small mb-2">Выпуск по заданию: <strong>{{ row.done }} из {{ row.planned }}</strong>
+            {% if row.active %} · Моё время: <strong class="font-monospace" data-work-clock="current_time">{{ snapshot.current_time }}</strong>{% endif %}</p>
+        {% for shift in row.weekend %}<p class="small mb-2">Выходная смена {{ shift.start|time:'H:i' }}–{{ shift.end|time:'H:i' }}</p>{% endfor %}
+        {% if row.reason %}<p class="small text-warning-emphasis mb-2">{{ row.reason }}</p>{% endif %}
+        <div class="d-flex flex-wrap gap-2">
+            {% if row.active %}
+                {% include 'orders/_workspace_task_action.html' with action='pause' label='Приостановить' tone='outline-secondary' %}
+                {% include 'orders/_workspace_task_action.html' with action='finish' label='Завершить свою работу' tone='outline-success' %}
+            {% else %}
+                {% if not row.reason %}
+                    {% if row.action == 'resume' %}{% include 'orders/_workspace_task_action.html' with action='resume' label='Продолжить' tone='primary' %}
+                    {% else %}{% include 'orders/_workspace_task_action.html' with action='start' label='Начать' tone='primary' %}{% endif %}
+                {% endif %}
+                {% if row.can_finish %}{% include 'orders/_workspace_task_action.html' with action='finish' label='Завершить свою работу' tone='outline-success' %}{% endif %}
+            {% endif %}
+        </div>
+        <details class="mt-2" data-work-details="task-{{ task.pk }}"{% if row.active %} open{% endif %}>
+            <summary class="fw-semibold">Позиции задания</summary>
+            <div class="list-group list-group-flush">
+            {% for position in row.rows %}{% with item=position.item part=position.item.operation.position %}
+                <div class="list-group-item px-0">
+                    <div class="fw-semibold text-break">{% if part.drawing_number %}{{ part.drawing_number }} · {% endif %}{{ part.name|default:item.description }}</div>
+                    {% if item.operation_id %}
+                    <div class="small text-body-secondary text-break">{{ item.operation.description|default:item.operation.area_name }}</div>
+                    {% include "orders/_task_material.html" %}
+                    {% endif %}
+                    <div class="small">План {{ item.planned_quantity }} · Выполнено {{ item.completed_quantity }} · Осталось {{ position.remaining }}
+                        {% if position.remaining %} · {% if position.internal %}Доступный объём {{ position.available }}{% else %}Вне внутренней очереди{% endif %}{% endif %}</div>
+                    {% if row.active and position.available %}
+                    <form action="{% url 'orders:workspace_action' 'result' %}" method="post" data-work-form="result-{{ item.pk }}" class="mt-2">
+                        {% csrf_token %}
+                        {% include 'orders/_workspace_task_fields.html' %}
+                        <input type="hidden" name="item_id" value="{{ item.pk }}">
+                        <label for="quantity-{{ item.pk }}" class="form-label mb-1">Количество к сдаче</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <input id="quantity-{{ item.pk }}" name="quantity" type="number" inputmode="numeric" min="1" max="{{ position.available|unlocalize }}" required class="form-control form-control-lg w-auto">
+                            <button type="submit" class="btn btn-primary btn-lg">Сдать</button>
+                            <button type="submit" name="remaining" value="{{ position.available|unlocalize }}" formnovalidate class="btn btn-outline-primary btn-lg">{% if position.available == position.remaining %}Сдать остаток{% else %}Сдать доступное{% endif %} ({{ position.available }})</button>
+                        </div>
+                        <details class="mt-2" data-work-details="joint-{{ item.pk }}">
+                            <summary class="small">Совместный выпуск</summary>
+                            <p class="small text-body-secondary mb-1">Один исполнитель сдаёт общий объём. При повторной отправке используйте тот же код сдачи.</p>
+                            <label class="form-label mb-1" for="joint-{{ item.pk }}">Общий код сдачи (UUID)</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input id="joint-{{ item.pk }}" name="joint_id" class="form-control font-monospace" maxlength="36" autocomplete="off" spellcheck="false">
+                                <button type="button" class="btn btn-outline-secondary" data-work-new-code hidden>Создать код</button>
+                            </div>
+                        </details>
+                    </form>
+                    {% endif %}
+                </div>
+            {% endwith %}{% endfor %}
+            </div>
+        </details>
+    </div>
+</article>
+{% endwith %}

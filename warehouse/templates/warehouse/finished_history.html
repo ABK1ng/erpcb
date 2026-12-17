@@ -1,0 +1,19 @@
+{% extends "warehouse/base.html" %}
+{% block title %}История готовой продукции — APS ERP{% endblock %}
+{% block warehouse_header %}<h1 class="h3 mb-3">История готовой продукции</h1>{% endblock %}
+{% block warehouse_content %}
+<section class="card card-body mt-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <h2 class="h5">№ {{ item.number }} · {{ item.equipment }}</h2>
+        <a href="{% url 'warehouse:finished' %}">К готовой продукции</a>
+    </div>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Дата</th><th>Операция</th><th>Сотрудник</th><th>Прежнее место</th><th>Место</th></tr></thead>
+        <tbody>{% for event, label, before, after in events %}<tr>
+            <td>{{ event.occurred_at|date:'d.m.Y H:i' }}</td><td>{{ label }}</td>
+            <td>{{ event.author.get_full_name|default:event.author.username }}</td>
+            <td>{{ before.full_path|default:'—' }}</td><td>{{ after.full_path|default:'—' }}</td>
+        </tr>{% empty %}<tr><td colspan="5">Доступных операций нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

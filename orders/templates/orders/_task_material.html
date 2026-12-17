@@ -1,0 +1,7 @@
+{% if part.technical_data.material_metadata.name or part.technical_data.material_metadata.size or part.requirement.blank_length_mm %}
+<div class="small text-break">
+    {% if part.technical_data.material_metadata.name %}Материал · {{ part.technical_data.material_metadata.name }}{% endif %}
+    {% if part.technical_data.material_metadata.size %}<span class="d-block">Размер материала · {{ part.technical_data.material_metadata.size }}</span>{% endif %}
+    {% if part.requirement.blank_length_mm %}<span class="d-block">Длина заготовки · {{ part.requirement.blank_length_mm|floatformat:'-3' }} мм</span>{% endif %}
+</div>
+{% endif %}

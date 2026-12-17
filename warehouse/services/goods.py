@@ -4,6 +4,7 @@ from django.db import transaction
 from warehouse.models import GoodsKind, GoodsMovement, GoodsPiece, WarehouseOperation as Operation
 from warehouse.permissions import WarehousePermissions
 
+from .order_access import require_order_operation
 from .stock_lock import require_stock_available
 
 
@@ -30,6 +31,7 @@ def record_movement(piece, movement_type, quantity, length_mm, user_ref, order, 
 @transaction.atomic
 def receive_goods(*, nomenclature, warehouse, storage_location, quantity, length_mm, user_ref, order, comment):
     WarehousePermissions(user_ref).require(Operation.RECEIVE_GOODS, warehouse.pk)
+    require_order_operation(user_ref, order, Operation.RECEIVE_GOODS, warehouse.pk)
     require_stock_available(warehouse.pk)
     unit = nomenclature.unit
     validate_amount(unit, quantity, length_mm)
@@ -53,6 +55,7 @@ def write_off_goods(*, piece_id, quantity, length_mm, user_ref, order, comment):
     warehouse_id = GoodsPiece.objects.filter(pk=piece_id).values_list('warehouse_id', flat=True).first()
     if warehouse_id is not None:
         WarehousePermissions(user_ref).require(Operation.WRITE_OFF_GOODS, warehouse_id)
+        require_order_operation(user_ref, order, Operation.WRITE_OFF_GOODS, warehouse_id)
     warehouse = require_stock_available(warehouse_id)
     piece = (
         GoodsPiece.objects.select_for_update(of=('self',))

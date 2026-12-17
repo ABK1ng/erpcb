@@ -1,0 +1,13 @@
+<form method="get" action="{{ request.path }}" class="row g-2 align-items-end mb-3" data-order-filters>
+    {% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
+    {% for field in filters %}
+    <div class="col-sm-6 col-lg-auto">
+        <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}
+    </div>
+    {% endfor %}
+    <div class="col-auto d-flex gap-2">
+        <button class="btn btn-outline-primary" type="submit">Применить</button>
+        <a class="btn btn-outline-secondary" href="{{ request.path }}{% if section %}?section={{ section }}{% endif %}" data-order-link>Сбросить</a>
+    </div>
+</form>

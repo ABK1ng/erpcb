@@ -20,6 +20,7 @@ from .models import (
     MetalMovement, MetalNomenclature, Order, WarehouseOperation as Operation,
 )
 from .permissions import warehouse_permissions
+from .services.order_access import require_order_operation, warehouse_orders
 from .services.receipt import receive_pieces_batch
 
 
@@ -167,11 +168,20 @@ def api_locations(request):
 
 @require_GET
 def api_orders(request):
-    warehouse_permissions(request).require_any(
+    operations = (
         Operation.RECEIVE_METAL, Operation.WRITE_OFF_METAL, Operation.RECEIVE_GOODS, Operation.WRITE_OFF_GOODS,
     )
-    qs = Order.objects.order_by('-is_system', 'name')
-    return JsonResponse({'items': [{'id': o.id, 'name': o.name} for o in qs]})
+    selected = request.GET.get('operation')
+    if selected:
+        if selected not in operations:
+            return JsonResponse({'error': 'Неизвестная операция.'}, status=400)
+        operations = (selected,)
+    access = warehouse_permissions(request)
+    access.require_any(*operations)
+    qs = warehouse_orders(access, *operations).order_by('-is_system', 'name', 'number')
+    return JsonResponse({'items': [
+        {'id': order.pk, 'name': f'{order.number} · {order.name}'} for order in qs
+    ]})
 
 
 @require_GET
@@ -267,6 +277,7 @@ def receipt_create(request):
             order = Order.objects.get(pk=body['order_id'])
         except (Order.DoesNotExist, TypeError, ValueError):
             return JsonResponse({'ok': False, 'error': 'Заказ не найден'}, status=400)
+        require_order_operation(request.user, order, Operation.RECEIVE_METAL, warehouse.pk)
 
     try:
         quantity = int(body.get('quantity') or 1)

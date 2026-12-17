@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'project_chats.apps.ProjectChatsConfig',
     'warehouse',
     'equipment.apps.EquipmentConfig',
+    'orders.apps.OrdersConfig',
 ]
 
 AUTH_USER_MODEL = 'custom_user.User'

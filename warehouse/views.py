@@ -16,10 +16,12 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
 from .models import (
-    GoodsKind, GoodsMovement, GoodsNomenclature, GoodsPiece, MaterialMark, MaterialType,
-    MetalKind, MetalMovement, MetalNomenclature, MetalPiece, Order, Warehouse, WarehouseOperation as Operation,
+    GoodsKind, GoodsMovement, GoodsNomenclature, MaterialMark, MaterialType,
+    MetalKind, MetalMovement, MetalNomenclature, Order, Warehouse, WarehouseOperation as Operation,
 )
 from .permissions import warehouse_permissions
+from .services.order_access import journal_movements, warehouse_orders
+from .services.stock import goods_stock_pieces, metal_stock_pieces
 
 class StubView(TemplateView):
     """Заглушка для разделов, которые ещё не сделаны."""
@@ -55,16 +57,16 @@ class WarehouseIndexView(LoginRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         ctx['page_title'] = self.page_title
         ctx['metal_movement_groups'] = get_grouped_metal_movements(
-            self.METAL_TYPES, self.MOVEMENTS_LIMIT, access.warehouses(Operation.JOURNAL_METAL),
+            self.METAL_TYPES, self.MOVEMENTS_LIMIT, access,
         )
-        ctx['goods_movements'] = get_goods_movements(access.warehouses(Operation.JOURNAL_GOODS))
+        ctx['goods_movements'] = get_goods_movements(access)
         return ctx
 
 
-def get_goods_movements(warehouses):
+def get_goods_movements(access):
     return (
-        GoodsMovement.objects
-        .filter(type__in=WarehouseIndexView.GOODS_TYPES, is_reverted=False, warehouse__in=warehouses)
+        journal_movements(GoodsMovement.objects.all(), access, Operation.JOURNAL_GOODS)
+        .filter(type__in=WarehouseIndexView.GOODS_TYPES, is_reverted=False)
         .select_related('nomenclature__kind', 'nomenclature__spec__kind', 'nomenclature__spec__mark', 'warehouse', 'order', 'user_ref')
         .order_by('-created_at', '-pk')[:WarehouseIndexView.MOVEMENTS_LIMIT]
     )
@@ -78,7 +80,7 @@ def goods_movements_card_partial(request):
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     html = render_to_string(
         'warehouse/includes/_goods_movements_card.html',
-        {'goods_movements': get_goods_movements(access.warehouses(Operation.JOURNAL_GOODS))}, request=request,
+        {'goods_movements': get_goods_movements(access)}, request=request,
     )
     return JsonResponse({'html': html})
 
@@ -118,10 +120,10 @@ def _group_metal_movements(queryset):
     return list(groups.values())
 
 
-def get_grouped_metal_movements(types, limit, warehouses):
+def get_grouped_metal_movements(types, limit, access):
     qs = (
-        MetalMovement.objects
-        .filter(type__in=types, is_reverted=False, warehouse__in=warehouses)
+        journal_movements(MetalMovement.objects.all(), access, Operation.JOURNAL_METAL)
+        .filter(type__in=types, is_reverted=False)
         .select_related(
             'nomenclature__kind',
             'nomenclature__mark',
@@ -143,7 +145,7 @@ def metal_movements_card_partial(request):
         return JsonResponse({'error': 'Method not allowed'}, status=405)
 
     metal_movements = get_grouped_metal_movements(
-        WarehouseIndexView.METAL_TYPES, WarehouseIndexView.MOVEMENTS_LIMIT, access.warehouses(Operation.JOURNAL_METAL),
+        WarehouseIndexView.METAL_TYPES, WarehouseIndexView.MOVEMENTS_LIMIT, access,
     )
 
     html = render_to_string(
@@ -218,6 +220,7 @@ class MovementFilters(StockFilters):
             if access.allows(operation) and (not self.category_scope or self.category_scope == category)
         }
         self.fields['warehouse'].queryset = access.warehouses(*visible.values())
+        self.fields['order'].queryset = warehouse_orders(access, *visible.values())
         if not self.category_scope:
             self.fields['category'].choices = [
                 ('', 'Все категории'), *((key, label) for key, label in MOVEMENT_CATEGORIES if key in visible),
@@ -225,8 +228,8 @@ class MovementFilters(StockFilters):
         authors = Q()
         employee = self.fields['employee']
         for category, operation in visible.items():
-            authors |= Q(Exists(models[category].objects.filter(
-                user_ref_id=OuterRef('pk'), warehouse__in=access.warehouses(operation),
+            authors |= Q(Exists(journal_movements(models[category].objects.all(), access, operation).filter(
+                user_ref_id=OuterRef('pk'),
             )))
         if visible:
             employee.queryset = get_user_model().objects.filter(authors)
@@ -325,9 +328,9 @@ def filter_movements(queryset, filters, nomenclatures, extra_lookups, search_tex
     return queryset
 
 
-def metal_movement_summaries(filters, warehouses):
+def metal_movement_summaries(filters, access):
     nomenclatures = MetalNomenclature.objects.select_related('kind', 'mark')
-    scoped = MetalMovement.objects.filter(warehouse__in=warehouses).order_by()
+    scoped = journal_movements(MetalMovement.objects.all(), access, Operation.JOURNAL_METAL).order_by()
     metal = filter_movements(scoped, filters, nomenclatures, (
         ('kind', 'nomenclature__kind'), ('material_type', 'nomenclature__type'), ('mark', 'nomenclature__mark'),
     ), search_text=lambda item: f'{item.name_display} {item.size_display}')
@@ -353,9 +356,9 @@ def metal_movement_summaries(filters, warehouses):
     return metal.values(*MOVEMENT_FIELDS)
 
 
-def goods_movement_summaries(filters, warehouses):
+def goods_movement_summaries(filters, access):
     nomenclatures = GoodsNomenclature.objects.select_related('kind', 'spec__kind', 'spec__mark')
-    scoped = GoodsMovement.objects.filter(warehouse__in=warehouses).order_by()
+    scoped = journal_movements(GoodsMovement.objects.all(), access, Operation.JOURNAL_GOODS).order_by()
     goods = filter_movements(scoped, filters, nomenclatures, (
         ('kind', 'nomenclature__kind'), ('unit', 'nomenclature__kind__unit'), ('issued_to', 'issued_to'),
     ))
@@ -372,12 +375,12 @@ def goods_movement_summaries(filters, warehouses):
 def get_movement_page(filters, page_number, access):
     category = filters['category']
     if category == 'metal':
-        queryset = metal_movement_summaries(filters, access.warehouses(Operation.JOURNAL_METAL))
+        queryset = metal_movement_summaries(filters, access)
     elif category == 'goods':
-        queryset = goods_movement_summaries(filters, access.warehouses(Operation.JOURNAL_GOODS))
+        queryset = goods_movement_summaries(filters, access)
     else:
-        metal = metal_movement_summaries(filters, access.warehouses(Operation.JOURNAL_METAL))
-        goods = goods_movement_summaries(filters, access.warehouses(Operation.JOURNAL_GOODS))
+        metal = metal_movement_summaries(filters, access)
+        goods = goods_movement_summaries(filters, access)
         queryset = metal.union(goods, all=True)
     page = Paginator(queryset.order_by('-journal_date', 'category', '-movement_id'), 50).get_page(page_number)
 
@@ -479,9 +482,7 @@ def normalize_metal_search(value):
 
 
 def get_metal_stock(filters, warehouses):
-    pieces = MetalPiece.objects.filter(
-        Q(length_mm__gt=0) | Q(length_mm__isnull=True, width_mm__gt=0, height_mm__gt=0), warehouse__in=warehouses,
-    )
+    pieces = metal_stock_pieces(warehouses)
     for field, lookup in (
         ('kind', 'nomenclature__kind'), ('material_type', 'nomenclature__type'),
         ('mark', 'nomenclature__mark'), ('warehouse', 'warehouse'),
@@ -535,10 +536,7 @@ def get_metal_stock(filters, warehouses):
 
 
 def get_goods_stock(filters, warehouses):
-    pieces = GoodsPiece.objects.filter(issued_to__isnull=True, issued_at__isnull=True, warehouse__in=warehouses).filter(
-        Q(length_mm__gt=0, nomenclature__kind__unit=GoodsKind.Unit.M)
-        | Q(quantity__gt=0, nomenclature__kind__unit__in=(GoodsKind.Unit.PCS, GoodsKind.Unit.KG)),
-    )
+    pieces = goods_stock_pieces(warehouses)
     for field, lookup in (('kind', 'nomenclature__kind'), ('unit', 'nomenclature__kind__unit'), ('warehouse', 'warehouse')):
         if selected := filters[field]:
             pieces = pieces.filter(**{lookup: selected})

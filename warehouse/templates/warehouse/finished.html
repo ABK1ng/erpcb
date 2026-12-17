@@ -1,0 +1,9 @@
+{% extends "warehouse/base.html" %}
+{% load static %}
+{% block title %}Готовая продукция — APS ERP{% endblock %}
+{% block warehouse_header %}<h1 class="h3 mb-3">Готовая продукция</h1>{% endblock %}
+{% block warehouse_content %}
+{% include "orders/_feedback.html" %}
+<div id="order-catalog" aria-live="polite">{% include "warehouse/_finished_content.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

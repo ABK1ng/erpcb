@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Производственные заказы — APS ERP{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'equipment/catalog.css' %}">{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Заказы</li>{% endblock %}
+{% block page_header %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 fw-bold mb-0">Производственные заказы</h1>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'orders:create' %}" data-order-command>
+        <i class="ti ti-plus" aria-hidden="true"></i> Создать заказ
+    </a>{% endif %}
+</header>
+{% endblock %}
+{% block content %}
+{% include "orders/_feedback.html" %}
+<div id="order-catalog" data-show-created-link="true" aria-live="polite">{% include "orders/_catalog_content.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

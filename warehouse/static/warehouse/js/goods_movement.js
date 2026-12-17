@@ -196,7 +196,8 @@
         catalogStatus.textContent = 'Загружаем виды товаров…';
         lookup(async signal => {
             const [goods, orders] = await Promise.all([
-                get(form.dataset.catalogUrl, signal), get(form.dataset.ordersUrl, signal),
+                get(form.dataset.catalogUrl, signal),
+                get(form.dataset.ordersUrl, signal, {operation: isReceipt ? 'receive_goods' : 'write_off_goods'}),
             ]);
             catalog = goods;
             setOptions(fields.warehouse, catalog.warehouses, '— выберите склад —');
