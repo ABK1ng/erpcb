@@ -1,0 +1,51 @@
+<section class="card card-body mb-3" data-order-selection>
+    <h2 class="h5">Токарные и фрезерные операции</h2>
+    {% if 'external_processing' in rights %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'external-plan' %}" data-order-command data-order-use-selection>Выбрать для сторонней обработки</a>
+        {% if order.status == 'released' or order.status == 'production' %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'orders:manage' order.pk 'external-send' %}" data-order-command data-order-use-selection>Подтвердить передачу</a>
+        {% endif %}
+        {% if order.status == 'production' %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'orders:manage' order.pk 'external-return' %}" data-order-command data-order-use-selection>Подтвердить возврат</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr>
+            {% if 'external_processing' in rights %}<th><input type="checkbox" class="form-check-input" data-order-select-all aria-label="Выбрать все доступные на странице"></th>{% endif %}
+            <th>Участок</th><th>Позиция</th><th>Количество</th><th>Состояние</th><th>Действие</th>
+        </tr></thead>
+        <tbody>{% for row in rows %}<tr>
+            {% if 'external_processing' in rights %}<td>{% if row.target %}
+                <input type="checkbox" class="form-check-input" name="operation_ids" value="{{ row.item.operation_id }}" data-order-select aria-label="Выбрать операцию № {{ row.item.operation_id }}">
+            {% endif %}</td>{% endif %}
+            <td>{{ row.item.operation.area.name }}</td>
+            <td>{{ row.item.operation.position.name }}{% if row.item.operation.position.drawing_number %} · {{ row.item.operation.position.drawing_number }}{% endif %}</td>
+            <td>{{ row.item.planned_quantity }}</td>
+            <td>{% if row.processing %}{{ row.processing.get_status_display }}{% else %}Собственное производство{% endif %}</td>
+            <td>{% if row.target == 'planned' %}<a href="{% url 'orders:manage' order.pk 'external-plan' %}?operation_ids={{ row.item.operation_id }}" data-order-command>Выбрать</a>
+                {% elif row.target == 'sent' %}<a href="{% url 'orders:manage' order.pk 'external-send' %}?operation_ids={{ row.item.operation_id }}" data-order-command>Подтвердить передачу</a>
+                {% elif row.target == 'returned' %}<a href="{% url 'orders:manage' order.pk 'external-return' %}?operation_ids={{ row.item.operation_id }}" data-order-command>Подтвердить возврат</a>
+                {% else %}{{ row.reason }}{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="6">Операций нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_pagination.html" %}
+</section>
+<section class="card card-body">
+    <h2 class="h5">История сторонней обработки</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Дата</th><th>Автор</th><th>Позиция</th><th>Операция</th></tr></thead>
+        <tbody>{% for event, operation in history %}<tr>
+            <td>{{ event.occurred_at|date:'d.m.Y H:i' }}</td><td>{{ event.author.get_full_name|default:event.author.username }}</td>
+            <td>{{ operation.position.name }} · {{ operation.position.drawing_number }} · {{ operation.area.name }}</td>
+            <td>{% if event.after.status == 'planned' %}Выбрано для передачи{% elif event.after.status == 'sent' %}Передано{% elif event.after.status == 'returned' %}Возвращено{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="4">Сторонней обработки ещё не было.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if event_page.has_other_pages %}
+    <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Страницы истории">
+        {% if event_page.has_previous %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring events_page=event_page.previous_page_number %}">Назад</a>{% endif %}
+        <span class="small">{{ event_page.number }} из {{ event_page.paginator.num_pages }}</span>
+        {% if event_page.has_next %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring events_page=event_page.next_page_number %}">Далее</a>{% endif %}
+    </nav>{% endif %}
+</section>

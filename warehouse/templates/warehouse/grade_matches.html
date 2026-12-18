@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Соответствия марок материалов — APS ERP{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active">Соответствия марок материалов</li>{% endblock %}
+{% block page_header %}
+<header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div><h1 class="h3">Соответствия марок материалов</h1>
+    <p class="text-body-secondary mb-0">Подтверждённые соответствия для поиска складской номенклатуры при импорте Excel.</p></div>
+    <a class="btn btn-success" href="{% url 'warehouse:grade_match_create' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить соответствие</a>
+</header>
+{% endblock %}
+{% block content %}
+<form class="row g-2 align-items-end mb-3" method="get" action="{% url 'warehouse:grade_matches' %}" data-grade-filters>
+    <div class="col-sm-6"><label class="form-label" for="grade-query">Марка или тип</label>
+        <input id="grade-query" class="form-control" type="search" name="q" value="{{ q }}" maxlength="100"></div>
+    <div class="col-sm-4"><label class="form-label" for="grade-activity">Активность</label>
+        <select id="grade-activity" class="form-select" name="activity">
+            <option value="">Все записи</option><option value="active"{% if activity == 'active' %} selected{% endif %}>Действующие</option>
+            <option value="archived"{% if activity == 'archived' %} selected{% endif %}>Архивные</option>
+        </select></div>
+    <div class="col-sm-2"><button type="submit" class="btn btn-outline-success">Найти</button></div>
+</form>
+<p class="small text-body-secondary" data-grade-status role="status" hidden></p>
+<div data-grade-results aria-live="polite">{% include "warehouse/_grade_match_results.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'warehouse/js/grade-matches.js' %}" defer></script>{% endblock %}

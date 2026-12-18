@@ -1,0 +1,5 @@
+<form action="{% url 'orders:workspace_action' action %}" method="post" data-work-form="{{ action }}-{{ task.pk }}">
+    {% csrf_token %}
+    {% include 'orders/_workspace_task_fields.html' %}
+    <button type="submit" class="btn btn-{{ tone }} btn-lg">{{ label }}</button>
+</form>

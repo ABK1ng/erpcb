@@ -1,0 +1,32 @@
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+    <h2 class="h5 fw-semibold mb-0">Модели оборудования</h2>
+    <p class="small text-body-secondary mb-0">Найдено моделей: {{ page.paginator.count }}</p>
+</div>
+{% if page.object_list %}
+<div class="equipment-grid">
+    {% for item in page %}{% include "equipment/_card.html" %}{% endfor %}
+</div>
+{% if page.has_other_pages %}
+<nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4" aria-label="Страницы каталога" data-catalog-pagination>
+    <span class="small text-body-secondary">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+        {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}
+        {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.next_page_number %}">Далее</a>{% endif %}
+    </div>
+</nav>
+{% endif %}
+{% else %}
+<section class="card text-center p-4 p-md-5">
+    <span class="equipment-icon mx-auto mb-3"><i class="ti {% if has_filters %}ti-search{% else %}ti-settings{% endif %}" aria-hidden="true"></i></span>
+    {% if has_filters %}
+    <h2 class="h5">Модели не найдены</h2>
+    <p class="text-body-secondary mb-0">Измените запрос или сбросьте фильтры.</p>
+    {% elif has_models %}
+    <h2 class="h5">Текущих версий пока нет</h2>
+    <p class="text-body-secondary mb-0">Выберите статус «Архивный», чтобы посмотреть архивные версии.</p>
+    {% else %}
+    <h2 class="h5">Каталог пока пуст</h2>
+    <p class="text-body-secondary mb-0">Здесь будут отображаться модели оборудования после создания первого шаблона.</p>
+    {% endif %}
+</section>
+{% endif %}

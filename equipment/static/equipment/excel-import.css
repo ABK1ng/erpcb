@@ -1,0 +1,25 @@
+#excel-import { scroll-margin-top: calc(var(--topbar-height, 60px) + 1rem); }
+.import-steps, .import-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .75rem;
+}
+.import-steps button { height: 100%; text-align: start; }
+.import-steps span { font-weight: 700; margin-inline-end: .4rem; }
+.import-steps [aria-current="step"] { background: var(--bs-success); color: white; }
+.import-drop { border: 2px dashed var(--bs-border-color); background: var(--bs-tertiary-bg); cursor: pointer; }
+.import-drop.is-dragging, .import-drop:hover { border-color: var(--bs-success); }
+.import-table { min-width: 62rem; }
+.import-table td { min-width: 5rem; overflow-wrap: anywhere; }
+.import-table .import-row-name { min-width: 11rem; }
+.import-diagnostics { max-height: 20rem; overflow-y: auto; }
+.import-editor {
+    width: min(52rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+    color: var(--bs-body-color);
+    background: var(--bs-body-bg);
+}
+.import-editor:not([open]) { display: none; }
+.import-editor::backdrop { background: rgb(0 0 0 / 55%); }
+.import-matches { max-height: 12rem; overflow-y: auto; }

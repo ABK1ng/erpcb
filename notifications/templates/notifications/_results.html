@@ -1,0 +1,58 @@
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+    <form class="d-flex flex-wrap gap-2 align-items-center" method="get" action="{% url 'notifications:inbox' %}" data-notification-filter>
+        <label class="visually-hidden" for="notification-mode">Состояние</label>
+        <select id="notification-mode" name="mode" class="form-select w-auto">
+            <option value="">Все уведомления</option>
+            <option value="unread"{% if mode == 'unread' %} selected{% endif %}>Непрочитанные</option>
+        </select>
+        <label class="visually-hidden" for="notification-category">Категория</label>
+        <select id="notification-category" name="category" class="form-select w-auto">
+            <option value="">Все категории</option>
+            {% for key, label in categories %}
+                <option value="{{ key }}"{% if key == category %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-outline-secondary" type="submit">Применить</button>
+    </form>
+    <form method="post" action="{% url 'notifications:read_all' %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-success" type="submit"><i class="ti ti-checks" aria-hidden="true"></i> Отметить все прочитанными</button>
+    </form>
+</div>
+
+<ul class="list-group mb-3">
+    {% for row in page %}
+        <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-start{% if not row.is_read %} border-start border-success border-4 bg-success-subtle{% endif %}">
+            <div class="flex-grow-1 text-break">
+                <div class="small text-body-secondary mb-1">
+                    <i class="ti ti-{{ row.icon }}" aria-hidden="true"></i> {{ row.category_label }}
+                    <span class="mx-1" aria-hidden="true">·</span>
+                    <time datetime="{{ row.created_at|date:'c' }}">{{ row.created_at|date:"d.m.Y H:i" }}</time>
+                    {% if not row.is_read %}<span class="visually-hidden">Непрочитанное</span>{% endif %}
+                </div>
+                <a class="link-body-emphasis{% if not row.is_read %} fw-semibold{% endif %}" href="{% url 'notifications:open' row.pk %}">{{ row.title }}</a>
+                {% if row.text %}<div class="mt-1">{{ row.text }}</div>{% endif %}
+            </div>
+            {% if not row.is_read %}
+                <form method="post" action="{% url 'notifications:read' row.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-success" type="submit"><i class="ti ti-check" aria-hidden="true"></i> Отметить прочитанным</button>
+                </form>
+            {% endif %}
+        </li>
+    {% empty %}
+        <li class="list-group-item text-body-secondary">Уведомлений нет.</li>
+    {% endfor %}
+</ul>
+
+{% if page.has_other_pages %}
+    <nav aria-label="Страницы уведомлений" class="d-flex flex-wrap gap-2 align-items-center">
+        {% if page.has_previous %}
+            <a class="btn btn-sm btn-outline-secondary" data-notification-page href="{% querystring page=page.previous_page_number %}">Назад</a>
+        {% endif %}
+        <span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+            <a class="btn btn-sm btn-outline-secondary" data-notification-page href="{% querystring page=page.next_page_number %}">Далее</a>
+        {% endif %}
+    </nav>
+{% endif %}

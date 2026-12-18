@@ -1,0 +1,14 @@
+<section class="card card-body h-100" id="dashboard-stages" tabindex="-1">
+    <h2 class="h5">Плановые и фактические сроки этапов</h2>
+    {% if page.object_list %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Заказ</th><th>Этап</th><th>План начала</th><th>Факт начала</th><th>План окончания</th><th>Факт окончания</th></tr></thead>
+        <tbody>{% for row in page %}
+        <tr><td>{{ row.number }}</td><td><a href="{{ row.url }}">{{ row.label }}</a></td>
+            <td>{{ row.planned_start|date:'d.m.Y'|default:'—' }}</td><td>{{ row.actual_start|date:'d.m.Y'|default:'—' }}</td>
+            <td>{{ row.planned_end|date:'d.m.Y'|default:'—' }}</td><td>{{ row.actual_end|date:'d.m.Y'|default:'—' }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_dashboard_pages.html" with anchor="dashboard-stages" %}
+    {% else %}<p class="small text-body-secondary mb-0">Даты этапов отсутствуют.</p>{% endif %}
+</section>

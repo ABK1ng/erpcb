@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}История изменений · {{ equipment.name }} — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+{% if has_versions %}<li class="breadcrumb-item"><a href="{% url 'equipment:detail' equipment.pk %}">{{ equipment.name }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">История изменений</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-3">
+    <div>
+        <h1 class="h3 mb-1">История изменений</h1>
+        <p class="text-body-secondary mb-0">{{ equipment.name }}</p>
+    </div>
+    {% if has_versions %}<a class="btn btn-outline-secondary" href="{% url 'equipment:detail' equipment.pk %}"><i class="ti ti-arrow-left" aria-hidden="true"></i> К карточке</a>{% endif %}
+    {% if not has_versions %}<a class="btn btn-outline-secondary" href="{% url 'equipment:deleted_draft_histories' %}"><i class="ti ti-arrow-left" aria-hidden="true"></i> К журналам удалённых черновиков</a>{% endif %}
+</div>
+<form class="card card-body mb-3" id="equipment-filters" method="get" action="{% url 'equipment:history' equipment.pk %}"
+      data-results-url="{% url 'equipment:history_results' equipment.pk %}">
+    <div class="row g-2">
+        {% for field in filters %}
+        <div class="col-12 col-sm-6 col-lg-4">
+            <label class="form-label mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+        </div>
+        {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-primary"><i class="ti ti-filter" aria-hidden="true"></i> Применить</button>
+        <a href="{% url 'equipment:history' equipment.pk %}" class="btn btn-outline-secondary" data-filter-reset>Сбросить</a>
+    </div>
+</form>
+<p class="small mb-2" role="status">
+    <span id="equipment-results-loading" hidden>Обновляем журнал…</span>
+    <span id="equipment-results-error" class="text-danger" hidden>Не удалось обновить журнал. Повторите действие.</span>
+</p>
+<div id="equipment-results" aria-live="polite">{% include "equipment/_history_results.html" %}</div>
+
+<div class="modal fade" id="equipment-history-modal" tabindex="-1" aria-labelledby="equipment-history-modal-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="h5 modal-title" id="equipment-history-modal-title">Подробности изменения</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body" data-history-content></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'equipment/catalog.js' %}" defer></script>
+<script src="{% static 'equipment/composition-comparison.js' %}" defer></script>
+<script src="{% static 'equipment/history.js' %}" defer></script>
+{% endblock %}

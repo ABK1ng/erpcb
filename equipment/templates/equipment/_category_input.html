@@ -1,0 +1,10 @@
+<div class="input-group">
+    <span class="input-group-text" aria-hidden="true"><i class="ti ti-category" id="equipment-category-icon"></i></span>
+    {{ field }}
+    {% if inline_category_form %}
+    <button type="button" class="btn btn-outline-secondary" id="equipment-category-toggle" aria-label="Добавить категорию" title="Добавить категорию" aria-expanded="false" aria-controls="equipment-category-panel" hidden>
+        <i class="ti ti-plus" aria-hidden="true"></i>
+    </button>
+    {% endif %}
+</div>
+{% if inline_category_form %}{% include "equipment/_inline_category.html" %}{% endif %}

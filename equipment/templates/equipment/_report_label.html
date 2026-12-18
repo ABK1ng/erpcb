@@ -1,0 +1,9 @@
+<span class="d-inline-flex flex-wrap align-items-center gap-2">
+    <span><i class="ti ti-{{ icon }} text-success" aria-hidden="true"></i> {{ title }}</span>
+    <span class="badge bg-body-secondary text-body border">{{ count }} {{ count_unit|default:'поз.' }}</span>
+    {% if incomplete %}
+    <span class="badge bg-warning-subtle text-warning-emphasis text-wrap">Неполные данные</span>
+    {% else %}
+    <span class="small text-body-secondary fw-normal">Нет предупреждений</span>
+    {% endif %}
+</span>

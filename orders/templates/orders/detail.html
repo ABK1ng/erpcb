@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Заказ № {{ order.warehouse_order.number }} — APS ERP{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'equipment/catalog.css' %}">{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'orders:catalog' %}">Заказы</a></li>
+<li class="breadcrumb-item active" aria-current="page">№ {{ order.warehouse_order.number }}</li>
+{% endblock %}
+{% block content %}
+{% include "orders/_feedback.html" %}
+<div id="order-detail">{% include "orders/_detail.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

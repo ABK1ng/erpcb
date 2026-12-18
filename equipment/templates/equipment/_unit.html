@@ -1,0 +1,71 @@
+{% with node=unit_panel.node %}
+<div data-unit-panel data-title="{{ node.name }}">
+    <nav aria-label="Вложенность узла" class="small mb-2">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><button type="button" class="btn btn-link btn-sm p-0" data-bs-dismiss="modal">Оборудование</button></li>
+            {% for ancestor in unit_panel.path %}
+            {% if forloop.last %}<li class="breadcrumb-item active text-break" aria-current="page">{{ ancestor.name }}</li>
+            {% else %}<li class="breadcrumb-item"><button type="button" class="btn btn-link btn-sm p-0 text-break" data-unit-id="{{ ancestor.pk }}">{{ ancestor.name }}</button></li>{% endif %}
+            {% endfor %}
+        </ol>
+    </nav>
+    <div class="small mb-3 text-break">
+        <span class="fw-semibold">{{ node.drawing_number|default:'Без обозначения' }} · {{ node.quantity }} шт на родительский объект</span>
+        {% if node.description %}<div class="mt-1">{{ node.description|linebreaksbr }}</div>{% endif %}
+        {% if node.notes %}<div class="mt-1"><strong>Примечания</strong> {{ node.notes|linebreaksbr }}</div>{% endif %}
+    </div>
+    <div class="equipment-unit-toolbar bg-body pb-2">
+        <div class="d-flex gap-2 flex-wrap mb-2">
+            {% if node.parent_id %}<button type="button" class="btn btn-sm btn-outline-secondary" data-unit-id="{{ node.parent_id }}"><i class="ti ti-arrow-left" aria-hidden="true"></i> К родительскому узлу</button>{% endif %}
+            {% if can_edit_structure %}
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-url="{% url 'equipment:position_editor' equipment.pk version.pk 'assembly' node.pk 'edit' %}"><i class="ti ti-edit" aria-hidden="true"></i> Редактировать или переместить</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-editor-url="{% url 'equipment:position_editor' equipment.pk version.pk 'assembly' node.pk 'delete' %}"><i class="ti ti-trash" aria-hidden="true"></i> Удалить узел</button>
+            {% endif %}
+        </div>
+        <div class="nav nav-tabs equipment-unit-tabs" role="tablist" aria-label="Состав узла">
+            <button class="nav-link text-nowrap active" id="unit-parts-tab" data-bs-toggle="tab" data-bs-target="#unit-parts" type="button" role="tab" aria-controls="unit-parts" aria-selected="true">Детали <span class="badge text-body bg-body-tertiary">{{ unit_panel.parts|length }}</span></button>
+            <button class="nav-link text-nowrap" id="unit-components-tab" data-bs-toggle="tab" data-bs-target="#unit-components" type="button" role="tab" aria-controls="unit-components" aria-selected="false">Комплектующие <span class="badge text-body bg-body-tertiary">{{ unit_panel.components|length }}</span></button>
+            <button class="nav-link text-nowrap" id="unit-children-tab" data-bs-toggle="tab" data-bs-target="#unit-children" type="button" role="tab" aria-controls="unit-children" aria-selected="false">Подузлы <span class="badge text-body bg-body-tertiary">{{ unit_panel.cards|length }}</span></button>
+            <button class="nav-link text-nowrap" id="unit-operations-tab" data-bs-toggle="tab" data-bs-target="#unit-operations" type="button" role="tab" aria-controls="unit-operations" aria-selected="false">Операции узла <span class="badge text-body bg-body-tertiary">{{ unit_panel.operations|length }}</span></button>
+        </div>
+    </div>
+    <div class="tab-content">
+        <section class="tab-pane show active" id="unit-parts" role="tabpanel" aria-labelledby="unit-parts-tab" tabindex="0">
+            {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm mb-2" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'part' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить деталь</button>{% endif %}
+            {% if unit_panel.groups %}
+            <div class="d-flex gap-1 flex-wrap mb-2 small" aria-label="Детали по участкам">
+                {% for area, count in unit_panel.groups %}<span class="badge fw-normal bg-success-subtle text-success-emphasis text-wrap"><i class="ti ti-{{ area.1 }}" aria-hidden="true"></i> {{ area.2 }} · {{ count }} поз.</span>{% endfor %}
+            </div>
+            {% endif %}
+            {% include "equipment/_parts.html" with parts=unit_panel.parts %}
+        </section>
+        <section class="tab-pane" id="unit-components" role="tabpanel" aria-labelledby="unit-components-tab" tabindex="0">
+            {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm mb-2" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'component' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить комплектующее</button>{% endif %}
+            {% include "equipment/_components.html" with components=unit_panel.components %}
+        </section>
+        <section class="tab-pane" id="unit-children" role="tabpanel" aria-labelledby="unit-children-tab" tabindex="0">
+            {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm mb-2" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'assembly' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить подузел</button>{% endif %}
+            {% include "equipment/_assembly_cards.html" with cards=unit_panel.cards %}
+        </section>
+        <section class="tab-pane" id="unit-operations" role="tabpanel" aria-labelledby="unit-operations-tab" tabindex="0">
+            {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm mb-2" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'operation' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить операцию</button>{% endif %}
+            {% if unit_panel.operations %}
+            <div class="table-responsive border rounded">
+                <table class="table table-sm align-middle mb-0 equipment-positions">
+                    <thead><tr><th scope="col">Участок</th><th scope="col">Описание работы</th><th scope="col">Порядок</th>{% if can_edit_structure %}<th scope="col" class="text-end">Действия</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for item in unit_panel.operations %}
+                        <tr>
+                            <td><i class="ti ti-{{ item.area.display_icon }} text-success" aria-hidden="true"></i> {% firstof item.area_name_snapshot item.area.name %}{% if not item.area.is_active %} <span class="badge bg-body-tertiary text-body">Архив</span>{% endif %}</td>
+                            <td class="text-break">{{ item.work_description|default:'—' }}</td><td>{{ item.display_order|default_if_none:'—' }}</td>
+                            {% include "equipment/_position_actions.html" with kind='operation' %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}<p class="text-body-secondary small mb-0">Операций узла пока нет.</p>{% endif %}
+        </section>
+    </div>
+</div>
+{% endwith %}

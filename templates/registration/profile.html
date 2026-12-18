@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Профиль — APS ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=2">
+{% endblock %}
+
+{% block breadcrumb_items %}
+<li class="breadcrumb-item active" aria-current="page">Профиль</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header"><h1 class="page-title">Профиль</h1></div>
+{% endblock %}
+
+{% block content %}
+{% with employment=user.current_employment %}
+<div class="profile-grid">
+    <section class="profile-card profile-photo" aria-labelledby="profile-avatar-title">
+        <h2 id="profile-avatar-title">Аватар</h2>
+        {% if has_avatar %}
+        <img class="profile-avatar" src="{% url 'profile_avatar' %}" alt="Аватар пользователя">
+        {% else %}
+        <div class="profile-avatar" aria-hidden="true"><i class="ti ti-user"></i></div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="profile-upload">
+            {% csrf_token %}
+            <label for="profile-avatar-file">Файл изображения</label>
+            <input id="profile-avatar-file" class="form-control" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required>
+            {% if avatar_error %}<p class="text-danger mb-0" role="alert">{{ avatar_error }}</p>{% endif %}
+            <button class="btn btn-primary rounded-pill" type="submit">{% if has_avatar %}Обновить аватарку{% else %}Загрузить аватарку{% endif %}</button>
+        </form>
+    </section>
+    <div class="profile-details">
+    <section class="profile-card" aria-labelledby="profile-name">
+        <h2 id="profile-name">{{ user.get_full_name|default:user.username }}</h2>
+        <dl class="profile-fields">
+            <div><dt>Логин</dt><dd>{{ user.username }}</dd></div>
+            <div><dt>Электронная почта</dt><dd>{{ user.email|default:"Не указана" }}</dd></div>
+            <div><dt>Дата рождения</dt><dd>{{ user.birth_date|date:"d.m.Y"|default:"Не указана" }}</dd></div>
+        </dl>
+    </section>
+
+    <section class="profile-card" aria-labelledby="profile-employment">
+        <h2 id="profile-employment">Работа</h2>
+        {% if employment %}
+        <dl class="profile-fields">
+            <div><dt>Дата приёма</dt><dd>{{ employment.hire_date|date:"d.m.Y" }}</dd></div>
+            <div>
+                <dt>Текущие должности</dt>
+                <dd>
+                    {% for position in employment.positions.all %}
+                    <span class="profile-position">{{ position.name }}</span>
+                    {% empty %}
+                    Должность не назначена
+                    {% endfor %}
+                </dd>
+            </div>
+        </dl>
+        {% else %}
+        <p class="text-body-secondary mt-3 mb-0">Нет открытого периода работы.</p>
+        {% endif %}
+    </section>
+
+    </div>
+</div>
+{% endwith %}
+{% endblock %}

@@ -19,41 +19,15 @@
         </div>
         <div class="modal-body">
           <div class="kind-grid">
-            <button class="kind-btn" data-kind="Лист" data-icon="ti-file">
-              <div class="kind-icon"><i class="ti ti-file"></i></div>
-              <div class="kind-label">Лист</div>
-            </button>
-            <button class="kind-btn" data-kind="Труба" data-icon="ti-circle-dotted">
-              <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
-              <div class="kind-label">Труба</div>
-            </button>
-            <button class="kind-btn" data-kind="Профиль" data-icon="ti-square">
-              <div class="kind-icon"><i class="ti ti-square"></i></div>
-              <div class="kind-label">Профиль</div>
-            </button>
-            <button class="kind-btn" data-kind="Круг" data-icon="ti-circle">
-              <div class="kind-icon"><i class="ti ti-circle"></i></div>
-              <div class="kind-label">Круг</div>
-            </button>
-            <button class="kind-btn" data-kind="Квадрат" data-icon="ti-square-rounded">
-              <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
-              <div class="kind-label">Квадрат</div>
-            </button>
-            <button class="kind-btn" data-kind="Шестигранник" data-icon="ti-hexagon">
-              <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
-              <div class="kind-label">Шестигранник</div>
-            </button>
-            <button class="kind-btn" data-kind="Уголок" data-icon="ti-corner-down-left">
-              <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
-              <div class="kind-label">Уголок</div>
-            </button>
+            {% include 'warehouse/includes/_metal_kind_buttons.html' only %}
           </div>
         </div>
       </div>
 
       {# ---------- ШАГ 2: параметры ---------- #}
       <div class="step" id="step2">
-        <form id="receiptForm" novalidate>
+        <form id="receiptForm" method="post" action="{% url 'warehouse:api:receipt_create' %}" novalidate>
+          {% csrf_token %}
           <div class="modal-header">
             <div>
               <h5 class="modal-title">
@@ -75,34 +49,7 @@
           <div class="modal-body">
 
             <div class="kind-grid-compact">
-              <button type="button" class="kind-btn-compact active" data-kind="Лист" data-icon="ti-file">
-                <div class="kind-icon"><i class="ti ti-file"></i></div>
-                <div>Лист</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Труба" data-icon="ti-circle-dotted">
-                <div class="kind-icon"><i class="ti ti-circle-dotted"></i></div>
-                <div>Труба</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Профиль" data-icon="ti-square">
-                <div class="kind-icon"><i class="ti ti-square"></i></div>
-                <div>Профиль</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Круг" data-icon="ti-circle">
-                <div class="kind-icon"><i class="ti ti-circle"></i></div>
-                <div>Круг</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Квадрат" data-icon="ti-square-rounded">
-                <div class="kind-icon"><i class="ti ti-square-rounded"></i></div>
-                <div>Квадрат</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Шестигранник" data-icon="ti-hexagon">
-                <div class="kind-icon"><i class="ti ti-hexagon"></i></div>
-                <div>Шестигранник</div>
-              </button>
-              <button type="button" class="kind-btn-compact" data-kind="Уголок" data-icon="ti-corner-down-left">
-                <div class="kind-icon"><i class="ti ti-corner-down-left"></i></div>
-                <div>Уголок</div>
-              </button>
+              {% include 'warehouse/includes/_metal_kind_buttons.html' with compact=True only %}
             </div>
 
             <div class="form-card">
@@ -112,10 +59,6 @@
                   <label class="form-label">Тип материала <span class="text-danger">*</span></label>
                   <select name="material_type" id="materialType" class="form-select" required>
                     <option value="">— выберите —</option>
-                    <option value="1">Чёрная сталь</option>
-                    <option value="2">Нержавеющая сталь</option>
-                    <option value="3">Алюминий</option>
-                    <option value="4">Медь</option>
                   </select>
                 </div>
                 <div class="col-md-6">
@@ -138,9 +81,6 @@
                   <label class="form-label">Склад <span class="text-danger">*</span></label>
                   <select name="warehouse" id="warehouse" class="form-select" required>
                     <option value="">— выберите —</option>
-                    <option value="1" data-has-locations="true">Лазер</option>
-                    <option value="2" data-has-locations="true">Основной</option>
-                    <option value="3" data-has-locations="false">Пилы</option>
                   </select>
                   <div class="field-hint" id="warehouseHint" style="display:none">
                     <i class="ti ti-info-circle"></i>
@@ -150,11 +90,7 @@
                   <div class="location-tree" id="locationTree">
                     <div class="tree-level" id="rackLevel">
                       <div class="tree-level-label"><i class="ti ti-layout-grid"></i>Стеллаж</div>
-                      <div class="tree-options" id="rackOptions">
-                        <div class="tree-option" data-value="rack1">Стеллаж 1</div>
-                        <div class="tree-option" data-value="rack2">Стеллаж 2</div>
-                        <div class="tree-option" data-value="rack3">Стеллаж 3</div>
-                      </div>
+                      <div class="tree-options" id="rackOptions"></div>
                     </div>
                     <div class="tree-level" id="sectionLevel" style="display:none">
                       <div class="tree-level-label"><i class="ti ti-grid-dots"></i>Секция</div>
@@ -243,10 +179,8 @@
               <div class="row g-3">
                 <div class="col-md-6">
                   <label class="form-label">Заказ</label>
-                  <select name="order" class="form-select">
+                  <select name="order" id="orderSelect" class="form-select">
                     <option value="">— без заказа —</option>
-                    <option value="1">Заказ №101</option>
-                    <option value="2">Нужды производства</option>
                   </select>
                 </div>
                 <div class="col-12">

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Аналитика производства — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'orders:catalog' %}">Заказы</a></li>
+<li class="breadcrumb-item active" aria-current="page">Аналитика производства</li>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Аналитика производства</h1>
+{% include "orders/_feedback.html" %}
+<div id="production-dashboard">{% include "orders/_dashboard.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

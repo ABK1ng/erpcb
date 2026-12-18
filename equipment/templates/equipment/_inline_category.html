@@ -1,0 +1,6 @@
+<fieldset id="equipment-category-panel" class="border rounded p-3 mt-2 bg-body-tertiary" hidden>
+    <legend class="h6 mb-2">Новая категория</legend>
+    {% include "equipment/_form_fields.html" with form=inline_category_form %}
+    <p id="equipment-category-error" class="small text-danger mb-2" role="alert" hidden></p>
+    <button form="equipment-inline-category" type="submit" class="btn btn-primary btn-sm">Сохранить категорию</button>
+</fieldset>

@@ -1,0 +1,1 @@
+{% if path == None %}Родительский узел недоступен{% else %}{% for node in path %}{{ node.name }}{% if node.drawing_number %} ({{ node.drawing_number }}){% endif %}{% if not forloop.last %} / {% endif %}{% empty %}Оборудование{% endfor %}{% endif %}

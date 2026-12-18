@@ -1,0 +1,21 @@
+{% load l10n %}
+<span class="production-gantt-label p-2 small text-break">
+    {% if row.children %}<i class="ti ti-chevron-right production-gantt-toggle" aria-hidden="true"></i>{% endif %}
+    <a href="{{ row.url }}">{{ row.label }}</a>
+    {% if row.key == 'order' and not selected_order %}
+    <a href="{% querystring order=row.order_id %}" data-order-link class="ms-1">График</a>{% endif %}
+    {% if row.editable %}<a href="{% url 'orders:calendar_plan' row.order_id %}?targets={{ row.key|urlencode }}"
+        data-order-command class="ms-1" aria-label="Изменить сроки: {{ row.label }}"><i class="ti ti-edit" aria-hidden="true"></i></a>{% endif %}
+    {% if row.percent != None %}<span class="badge text-bg-secondary">{{ row.percent|floatformat:0 }} %</span>{% endif %}
+    {% if row.overdue %}<span class="text-danger d-block">Просрочено</span>{% endif %}
+    {% if row.shipping_overdue %}<span class="text-danger d-block">Отгрузка просрочена</span>{% endif %}
+    {% if row.warning %}<span class="text-warning-emphasis d-block">Сроки за границами заказа</span>{% endif %}
+</span>
+<span class="production-gantt-track">
+    {% for bar in row.bars %}
+    <span class="production-gantt-bar bg-{{ bar.style }}" style="--bar-left:{{ bar.left|unlocalize }}%; --bar-width:{{ bar.width|unlocalize }}%; --bar-lane:{{ bar.lane }}"
+        title="{{ bar.label }} {{ bar.start|date:'d.m.Y'|default:'—' }} – {{ bar.end|date:'d.m.Y'|default:'—' }}">
+        <span class="visually-hidden">{{ bar.label }} {{ bar.start|date:'d.m.Y'|default:'—' }} – {{ bar.end|date:'d.m.Y'|default:'—' }}</span>
+    </span>
+    {% endfor %}
+</span>

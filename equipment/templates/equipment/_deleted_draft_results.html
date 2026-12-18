@@ -1,0 +1,18 @@
+{% if page.object_list %}
+<div class="list-group">
+    {% for item in page %}
+    <a class="list-group-item list-group-item-action" href="{% url 'equipment:history' item.pk %}">{{ item.name }}</a>
+    {% endfor %}
+</div>
+{% if page.has_other_pages %}
+<nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" aria-label="Страницы списка" data-filter-pagination>
+    <span class="small text-body-secondary">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+        {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}
+        {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.next_page_number %}">Далее</a>{% endif %}
+    </div>
+</nav>
+{% endif %}
+{% else %}
+<p class="text-body-secondary mb-0">Журналы по выбранным условиям не найдены.</p>
+{% endif %}

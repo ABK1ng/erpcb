@@ -1,0 +1,23 @@
+{% load l10n %}
+{% if rows %}
+<p class="small d-flex flex-wrap gap-3 mb-2">
+    <span><i class="ti ti-square-filled text-primary" aria-hidden="true"></i> План</span>
+    <span><i class="ti ti-square-filled text-info" aria-hidden="true"></i> Факт</span>
+    <span><i class="ti ti-square-filled text-warning" aria-hidden="true"></i> План отгрузки</span>
+    <span><i class="ti ti-square-filled text-success" aria-hidden="true"></i> Факт отгрузки</span>
+    {% if today_offset != None %}<span class="text-danger">│ Сегодня</span>{% endif %}
+</p>
+<div class="overflow-auto border rounded" tabindex="0" aria-label="График производства с горизонтальной прокруткой">
+    <div class="production-gantt{% if today_offset != None %} production-gantt-current{% endif %}" style="--gantt-days: {{ day_count|unlocalize }};{% if today_offset != None %} --gantt-today: {{ today_offset|unlocalize }}%;{% endif %}">
+        <div class="production-gantt-row bg-body-secondary">
+            <div class="p-2 fw-semibold">Заказ и этапы</div>
+            <div class="d-flex">{% for column in columns %}
+                <div class="small py-2 text-center border-start" style="width:{{ column.size|unlocalize }}%">
+                    {{ column.label|date:'d.m' }}
+                </div>{% endfor %}
+            </div>
+        </div>
+        {% for row in rows %}{% include "orders/_gantt_row.html" with row=row %}{% endfor %}
+    </div>
+</div>
+{% else %}<p class="text-body-secondary">Заказы по выбранным фильтрам отсутствуют.</p>{% endif %}

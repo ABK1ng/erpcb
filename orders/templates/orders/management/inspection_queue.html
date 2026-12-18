@@ -1,0 +1,12 @@
+<div class="card card-body">
+    {% include "orders/management/filters.html" %}
+    <div class="d-flex gap-2 mb-3">{% if checklist %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:configuration' 'checklist' %}">Настроить лист проверки</a>{% endif %}</div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Заказ</th><th>Оборудование</th><th>Версия</th></tr></thead>
+        <tbody>{% for order in orders %}<tr>
+            <td><a href="{% url 'orders:detail' order.pk %}?section=inspection">№ {{ order.warehouse_order.number }}</a></td>
+            <td>{{ order.equipment_name }}</td><td>{{ order.version_number }}</td>
+        </tr>{% empty %}<tr><td colspan="3">В очереди нет заказов.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_pagination.html" %}
+</div>

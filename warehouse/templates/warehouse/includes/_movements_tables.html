@@ -1,4 +1,4 @@
 <div class="wh-tables">
-    {% include "warehouse/includes/_metal_movements_card.html" %}
-    {% include "warehouse/includes/_goods_movements_card.html" %}
+    {% if warehouse_access.capabilities.view_metal_journal %}{% include "warehouse/includes/_metal_movements_card.html" %}{% endif %}
+    {% if warehouse_access.capabilities.view_goods_journal %}{% include "warehouse/includes/_goods_movements_card.html" %}{% endif %}
 </div>

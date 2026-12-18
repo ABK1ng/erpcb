@@ -1,0 +1,59 @@
+<section class="card card-body">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0">Приёмка ОТК</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:inspection_queue' %}">Очередь ОТК</a>
+            {% if checklist_settings %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:configuration' 'checklist' %}">Лист проверки</a>{% endif %}
+            {% if 'submit_inspection' in rights %}<a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'inspection-submit' %}" data-order-command>Передать в ОТК</a>{% endif %}
+        </div>
+    </div>
+    {% if blockers %}<div class="alert alert-warning">
+        <strong>Условия передачи в ОТК</strong><ul class="mb-0">{% for reason in blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
+    </div>{% endif %}
+    {% for attempt, draft in attempts %}
+    <details class="border rounded p-2 mb-2"{% if forloop.first %} open{% endif %}>
+        <summary class="fw-semibold">Проверка № {{ attempt.number }} · {{ attempt.get_status_display }} · {{ attempt.submitted_at|date:'d.m.Y H:i' }}</summary>
+        <p class="small my-2">
+            Передал {{ attempt.submitted_by.get_full_name|default:attempt.submitted_by.username }}
+            {% if attempt.started_at %}· Начал {{ attempt.started_by.get_full_name|default:attempt.started_by.username }} {{ attempt.started_at|date:'d.m.Y H:i' }}{% endif %}
+            {% if attempt.decided_at %}· Решение {{ attempt.inspector.get_full_name|default:attempt.inspector.username }} {{ attempt.decided_at|date:'d.m.Y H:i' }}{% endif %}
+        </p>
+        {% if attempt.component_confirmation.comment %}<p class="small">Подтверждение комплектации · {{ attempt.component_confirmation.comment }}</p>{% endif %}
+        {% if attempt.status == 'pending' and 'accept' in rights %}
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            {% if not attempt.started_at %}
+            <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'inspection-start' %}?inspection_id={{ attempt.pk }}" data-order-command>Начать приёмку</a>
+            {% else %}
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:manage' order.pk 'inspection-remark' %}?inspection_id={{ attempt.pk }}" data-order-command>Добавить замечание</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:manage' order.pk 'inspection-confirm' %}?inspection_id={{ attempt.pk }}" data-order-command>Подтвердить устранение</a>
+            <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'inspection-accept' %}?inspection_id={{ attempt.pk }}" data-order-command>Принять оборудование</a>
+            {% if 'return_to_production' in rights %}<a class="btn btn-sm btn-outline-warning" href="{% url 'orders:manage' order.pk 'inspection-return' %}?inspection_id={{ attempt.pk }}" data-order-command>Вернуть в производство</a>{% endif %}
+            {% endif %}
+        </div>{% endif %}
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Пункт проверки</th><th>Результат</th><th>Замечание и доработки</th></tr></thead>
+            <tbody>
+            {% if attempt.status == 'pending' %}{% for item, verdict, remark in draft %}<tr>
+                <td>{{ item.text }}{% if item.required %} <span class="small text-body-secondary">(обязательный)</span>{% endif %}</td>
+                <td>{{ verdict|default:'Не заполнено' }}
+                    {% if 'accept' in rights %}<a class="ms-2" href="{% url 'orders:manage' order.pk 'inspection-result' %}?inspection_id={{ attempt.pk }}&amp;item_id={{ item.id }}" data-order-command>Заполнить</a>{% endif %}</td>
+                <td>{{ remark|default:'—' }}</td>
+            </tr>{% endfor %}{% endif %}
+            {% for result in attempt.results.all %}<tr>
+                <td>{{ result.text }}</td><td>{{ result.get_verdict_display }}</td>
+                <td>{{ result.remark|default:'—' }}
+                    {% if result.verdict == 'failed' %}
+                    {% if result.resolution %}<div class="small text-success">Устранение подтвердил {{ result.resolution.confirmed_by.get_full_name|default:result.resolution.confirmed_by.username }} {{ result.resolution.confirmed_at|date:'d.m.Y H:i' }}{% if result.resolution.comment %} · {{ result.resolution.comment }}{% endif %}</div>
+                    {% elif attempt.status == 'returned' and 'rework' in rights %}
+                    <a href="{% url 'orders:manage' order.pk 'rework' %}?remark_id={{ result.pk }}&amp;reason=inspection" data-order-command>Создать доработку</a>
+                    {% endif %}
+                    {% for detail in result.reworks.all %}<div class="small">Доработка № {{ detail.task_id }} · {{ detail.task.get_status_display }}</div>{% endfor %}
+                    {% endif %}
+                </td>
+            </tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </details>
+    {% empty %}<p class="text-body-secondary mb-0">Попыток приёмки пока нет.</p>{% endfor %}
+    {% include "orders/_pagination.html" %}
+</section>

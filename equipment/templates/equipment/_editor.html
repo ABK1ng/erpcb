@@ -1,0 +1,66 @@
+<form id="equipment-editor-form" method="post" action="{{ action_url }}" enctype="multipart/form-data" data-editor-title="{{ title }}" data-editor-action="{{ editor_action }}">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ version.revision }}">
+    {% if is_model_editor %}<input type="hidden" name="equipment_updated_at" value="{{ equipment.updated_at.isoformat }}">{% endif %}
+    {% if editor_action == 'delete' %}
+        {% if branch %}
+        <p>Вместе с узлом будут удалены все записи его ветви.</p>
+        <dl class="row small mb-3">
+            <dt class="col-7">Подузлы</dt><dd class="col-5">{{ branch.assembly_unit_ids|length|add:'-1' }}</dd>
+            <dt class="col-7">Детали</dt><dd class="col-5">{{ branch.part_ids|length }}</dd>
+            <dt class="col-7">Комплектующие</dt><dd class="col-5">{{ branch.component_ids|length }}</dd>
+            <dt class="col-7">Операции</dt><dd class="col-5">{{ branch.operation_ids|length }}</dd>
+        </dl>
+        {% endif %}
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="equipment-delete-confirm" name="confirm" value="yes" required><label class="form-check-label" for="equipment-delete-confirm">Подтверждаю удаление</label></div>
+    {% else %}
+        {% if editor_action == 'copy' %}<p class="small text-body-secondary">Будет создана отдельная модель с черновиком 1.0.</p>{% endif %}
+        {% if kind == 'component' and form.item and not form.item.goods_nomenclature_id %}
+        <p class="alert alert-warning small">Исходное наименование из импорта: {{ form.item }}. Выберите складскую позицию, чтобы сопоставить комплектующее.</p>
+        {% endif %}
+        <div class="row g-3">
+        {% for field in form %}
+            <div class="{% if field.name == 'description' or field.name == 'notes' or field.name == 'icon' or field.name == 'material' or field.name == 'photo' %}col-12{% else %}col-12 col-md-6{% endif %}">
+                {% if field.name == 'remove_photo' %}
+                <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+                {% elif field.name == 'material' %}
+                {% if imported_material.raw %}
+                    <div class="mb-2"><strong>Материал из Excel</strong> {{ imported_material.name }}
+                        {% include "equipment/_material_details.html" with material=imported_material %}
+                    </div>
+                {% endif %}
+                <div data-nomenclature-picker data-kind="{{ kind }}">
+                    {{ field }}
+                    <label class="form-label" for="equipment-material-search">{{ field.label }}</label>
+                    <div class="input-group">
+                        <input id="equipment-material-search" type="search" class="form-control" placeholder="Наименование, марка или размер" autocomplete="off" data-nomenclature-query aria-controls="equipment-material-results">
+                        <button type="button" class="btn btn-outline-secondary" data-clear-nomenclature>Очистить выбор</button>
+                    </div>
+                    <p class="small mt-1 mb-0 text-body-secondary" data-nomenclature-selection>{{ form.material_label|default:'Позиция не выбрана' }}</p>
+                    <div id="equipment-material-results" class="list-group equipment-material-results mt-1" data-nomenclature-results aria-live="polite"></div>
+                </div>
+                {% else %}
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {% if field.name == 'category' and inline_category_form %}{% include "equipment/_category_input.html" %}
+                    {% elif field.name == 'photo' %}{% include "equipment/_photo_input.html" %}
+                    {% else %}{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% endif %}
+                {% endif %}
+            </div>
+        {% endfor %}
+        </div>
+        {% if formset %}
+        <section class="mt-3" data-operation-forms>
+            <div class="d-flex align-items-center gap-2 justify-content-between mb-2">
+                <h3 class="h6 mb-0">Производственные операции детали</h3>
+                <button class="btn btn-sm btn-outline-success" type="button" data-add-operation><i class="ti ti-plus" aria-hidden="true"></i> Добавить операцию</button>
+            </div>
+            {{ formset.management_form }}
+            <div data-operation-list>{% for operation_form in formset %}{% include "equipment/_operation_fields.html" %}{% endfor %}</div>
+            <template data-operation-template>{% include "equipment/_operation_fields.html" with operation_form=formset.empty_form %}</template>
+        </section>
+        {% endif %}
+    {% endif %}
+</form>
+{% if inline_category_form %}
+<form id="equipment-inline-category" method="post" action="{% url 'equipment:create_category' %}">{% csrf_token %}</form>
+{% endif %}

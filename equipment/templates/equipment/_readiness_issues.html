@@ -1,0 +1,16 @@
+{% if items %}
+<section class="alert alert-{{ style }}">
+    <h3 class="h6">{{ label }} ({{ items|length }})</h3>
+    <ul class="mb-0 ps-3">
+        {% for item in items %}
+        <li class="text-break">{{ item.issue.message }}
+            {% if item.url %}
+            <button type="button" class="btn btn-link btn-sm p-0" data-editor-url="{{ item.url }}">Исправить</button>
+            {% elif item.assign %}
+            <button type="button" class="btn btn-link btn-sm p-0" data-readiness-assign>Назначить ответственного</button>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

@@ -1,0 +1,91 @@
+<header class="card equipment-detail-header mb-3" data-revision="{{ version.revision }}" data-equipment-updated-at="{{ equipment.updated_at.isoformat }}">
+    <div class="card-body d-flex flex-wrap gap-3 justify-content-between align-items-start">
+        <div class="d-flex align-items-start gap-3 flex-grow-1 equipment-heading">
+            {% if equipment.photo %}
+            <button type="button" class="equipment-cover p-0 border rounded-3 overflow-hidden" data-bs-toggle="modal" data-bs-target="#equipment-photo-modal" data-full-photo="{% url 'equipment:photo' equipment.pk 'full' %}?v={{ equipment.updated_at|date:'Uu' }}" aria-label="Увеличить фотографию">
+                <img src="{% url 'equipment:photo' equipment.pk 'thumbnail' %}?v={{ equipment.updated_at|date:'Uu' }}" alt="">
+            </button>
+            {% else %}
+            <span id="equipment-model-icon" class="equipment-cover rounded-3 bg-success-subtle text-success-emphasis fs-2" aria-hidden="true">{% include "equipment/_model_icon.html" %}</span>
+            {% endif %}
+            <div class="text-break">
+                <p class="small text-body-secondary mb-1">{{ version.category_name_snapshot|default:equipment.category.name }}</p>
+                <h1 class="h3 fw-bold mb-2" data-equipment-name>{{ version.equipment_name_snapshot|default:equipment.name }}</h1>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="fw-semibold">Версия {{ version.number }}</span>
+                    {% include "equipment/_status.html" with version=version only %}
+                    <span class="small text-body-secondary">Ревизия {{ version.revision }}</span>
+                </div>
+                <div class="small"><i class="ti ti-user" aria-hidden="true"></i> {{ equipment.responsible_designer|default_if_none:'Конструктор не назначен' }}</div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if can_replace_from_excel %}<a class="btn btn-outline-success btn-sm" href="{% url 'equipment:excel_import_version' equipment.pk version.pk 'replace' %}"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Обновить состав из Excel</a>{% endif %}
+            {% for action in version_actions %}
+            <button type="button" class="btn btn-sm {% if action.key == 'delete-draft' %}btn-outline-danger{% else %}btn-outline-success{% endif %}"
+                    data-editor-url="{% url 'equipment:version_action' equipment.pk version.pk action.key %}">
+                <i class="ti ti-{{ action.icon }}" aria-hidden="true"></i> {{ action.label }}
+            </button>
+            {% endfor %}
+            {% if can_edit_details %}<button type="button" class="btn btn-primary btn-sm" data-editor-url="{% url 'equipment:model_editor' equipment.pk version.pk 'edit' %}"><i class="ti ti-edit" aria-hidden="true"></i> Реквизиты</button>{% endif %}
+            {% if can_assign_designer %}<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#equipment-designer">Назначить ответственного</button>{% endif %}
+            {% if can_copy %}<button type="button" class="btn btn-outline-secondary btn-sm" data-editor-url="{% url 'equipment:model_editor' equipment.pk version.pk 'copy' %}"><i class="ti ti-copy" aria-hidden="true"></i> Копировать модель</button>{% endif %}
+            {% if can_view_history %}<a href="{% url 'equipment:history' equipment.pk %}" class="btn btn-outline-secondary btn-sm"><i class="ti ti-history" aria-hidden="true"></i> История изменений</a>{% endif %}
+            <a href="{% url 'equipment:catalog' %}" class="btn btn-outline-secondary btn-sm"><i class="ti ti-arrow-left" aria-hidden="true"></i> В каталог</a>
+        </div>
+    </div>
+    <div class="card-body border-top pt-2 pb-2">
+        <div class="d-flex flex-wrap gap-2 gap-lg-3 small text-body-secondary">
+            <span>Создано <time datetime="{{ version.created_at|date:'c' }}">{{ version.created_at|date:'d.m.Y H:i' }}</time></span>
+            <span>Изменено <time datetime="{{ version.updated_at|date:'c' }}">{{ version.updated_at|date:'d.m.Y H:i' }}</time></span>
+        </div>
+        {% include "equipment/_version_list.html" %}
+        {% if version.status == 'draft' and version.return_reason %}
+        <div class="alert alert-warning mt-3 mb-2 text-break"><strong>Причина возврата</strong><div>{{ version.return_reason|linebreaksbr }}</div></div>
+        {% endif %}
+        {% if version.description %}<div class="small text-break mt-2">{{ version.description|linebreaksbr }}</div>{% endif %}
+        {% if version.notes %}<div class="small text-break mt-2"><strong>Примечания</strong> {{ version.notes|linebreaksbr }}</div>{% endif %}
+    </div>
+</header>
+
+{% if structure_error %}
+<p class="alert alert-danger" role="alert">{{ structure_error }}</p>
+{% else %}
+<section class="row row-cols-2 row-cols-xl-4 g-2 g-lg-3 mb-3" aria-label="Количественные показатели">
+    {% for stat in stats %}
+    <div class="col"><div class="card h-100"><div class="card-body p-3">
+        <div class="small fw-semibold"><i class="ti ti-{{ stat.icon }} text-success" aria-hidden="true"></i> {{ stat.label }}</div>
+        <div class="fs-4 fw-semibold">{{ stat.count }} <span class="small fs-6 fw-normal text-body-secondary">поз.</span></div>
+        <div class="small text-body-secondary">С учётом вложенности
+            {% if stat.unit %}{{ stat.total }} {{ stat.unit }}{% else %}{% for unit, total in stat.quantities %}{{ total|floatformat:'-3' }} {{ unit }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}{% endif %}
+        </div>
+    </div></div></div>
+    {% endfor %}
+</section>
+
+<section class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">
+        <h2 class="h5 mb-0">Сборочные узлы</h2>
+        {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'assembly' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить узел</button>{% endif %}
+    </div>
+    {% include "equipment/_assembly_cards.html" with cards=assembly_cards %}
+</section>
+
+<section class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">
+        <h2 class="h5 mb-0">Детали непосредственно в оборудовании</h2>
+        {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'part' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить деталь</button>{% endif %}
+    </div>
+    {% include "equipment/_parts.html" %}
+</section>
+
+<section class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">
+        <h2 class="h5 mb-0">Комплектующие непосредственно в оборудовании</h2>
+        {% if can_edit_structure %}<button type="button" class="btn btn-outline-success btn-sm" data-editor-url="{% url 'equipment:position_add' equipment.pk version.pk 'component' 'add' %}"><i class="ti ti-plus" aria-hidden="true"></i> Добавить комплектующее</button>{% endif %}
+    </div>
+    {% include "equipment/_components.html" %}
+</section>
+
+{% include "equipment/_reports.html" %}
+{% endif %}

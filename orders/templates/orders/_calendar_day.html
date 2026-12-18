@@ -1,0 +1,50 @@
+<section class="card p-2{% if cell.day == today %} border-primary{% elif not cell.working %} bg-body-secondary{% endif %}">
+    {% with iso=cell.day|date:'Y-m-d' %}
+    <div class="d-flex align-items-start justify-content-between gap-1">
+        <h3 class="h6 mb-1">
+            {% if mode == 'day' %}{{ cell.day|date:'l, j E' }}
+            {% else %}<a href="{% querystring mode='day' date=iso %}" data-order-link>{{ cell.day|date:'D, j.m' }}</a>{% endif %}
+        </h3>
+        {% if calendar_settings and cell.day >= today %}
+        <a href="{% url 'orders:calendar_day' %}?date={{ iso }}" data-order-command class="text-body-secondary"
+           aria-label="Настроить день {{ iso }}"><i class="ti ti-calendar-cog" aria-hidden="true"></i></a>
+        {% endif %}
+    </div>
+    {% endwith %}
+    {% if not cell.working or cell.exception or cell.shortened %}
+    <div class="small text-body-secondary mb-1">
+        {% if cell.exception.reason %}{{ cell.exception.reason }}
+        {% elif not cell.working %}Выходной
+        {% elif cell.shortened %}Сокращённая смена
+        {% else %}Рабочий день{% endif %}
+        {% if cell.shortened %} · до {{ cell.shortened|time:'H:i' }}{% endif %}
+    </div>
+    {% endif %}
+    {% if cell.events %}
+    {% if mode != 'day' and cell.events|length > 4 %}
+    <details class="mb-2">
+        <summary class="small fw-semibold">События ({{ cell.events|length }})</summary>
+    {% endif %}
+    <ul class="list-unstyled small mb-2">
+        {% for item in cell.events %}<li class="mb-1 border-start border-2 border-{{ item.tone }} ps-1 text-break">
+            {% if item.url %}<a class="link-body-emphasis" href="{{ item.url }}">{{ item.label }}</a>
+            {% else %}{{ item.label }}{% endif %}
+        </li>{% endfor %}
+    </ul>
+    {% if mode != 'day' and cell.events|length > 4 %}</details>{% endif %}
+    {% endif %}
+    {% if cell.daily %}
+    <details{% if mode == 'day' %} open{% endif %}>
+        <summary class="small fw-semibold">Ежедневные задания ({{ cell.daily|length }})</summary>
+        <div class="mt-1 vstack gap-1">
+            {% for row in cell.daily %}
+            <div class="border-top pt-1 small text-break">
+                <a href="{{ row.url }}">{{ row.label }}</a>
+                <div>{{ row.person }}</div>
+                {% include "orders/_daily_state.html" %}
+            </div>
+            {% endfor %}
+        </div>
+    </details>
+    {% elif not cell.events %}<p class="small text-body-secondary mb-0">Нет событий и заданий.</p>{% endif %}
+</section>

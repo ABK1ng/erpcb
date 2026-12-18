@@ -1,0 +1,73 @@
+<dialog class="import-editor card p-0" data-editor aria-labelledby="import-editor-title">
+    <div class="card-header d-flex align-items-center justify-content-between gap-3">
+        <h2 class="h5 mb-0" id="import-editor-title" data-editor-title>Исправление позиции</h2>
+        <button type="button" class="btn-close" aria-label="Закрыть" data-close-editor></button>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-danger" data-editor-error role="alert" hidden></div>
+        <p class="small text-body-secondary" data-editor-loading role="status" hidden>
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Повторно проверяем состав…
+        </p>
+        <div class="small mb-3" data-editor-issues></div>
+        <details class="bg-body-tertiary p-3 rounded mb-3" open>
+            <summary class="fw-semibold">Исходные значения Excel</summary>
+            <dl class="row small mt-2 mb-0" data-original></dl>
+        </details>
+        <form data-correction>
+            <input type="hidden" name="row">
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label" for="import-kind">Тип позиции</label>
+                    <select id="import-kind" class="form-select" name="classification">
+                        <option value="">Определить автоматически</option><option value="assembly">Сборочный узел</option>
+                        <option value="part">Изготавливаемая деталь</option><option value="purchased">Покупное комплектующее</option>
+                        <option value="whole">Покупное изделие целиком</option><option value="rework">Покупное изделие с доработкой</option>
+                    </select>
+                </div>
+                <div class="col-md-6"><label class="form-label" for="import-excluded">Исключение</label>
+                    <select id="import-excluded" class="form-select" name="excluded">
+                        <option value="">По правилу отчёта</option><option value="true">Исключить позицию</option>
+                        <option value="false">Снять пометку «УДАЛИТЬ»</option>
+                    </select>
+                </div>
+                <div class="col-md-3"><label class="form-label" for="import-quantity">Количество</label>
+                    <input id="import-quantity" class="form-control" name="quantity" inputmode="decimal" maxlength="37" placeholder="Как в Excel">
+                </div>
+                <div class="col-md-3"><label class="form-label" for="import-unit">Ед. измерения</label>
+                    <select id="import-unit" class="form-select" name="unit">
+                        <option value="">Как в Excel</option><option value="pcs">шт.</option><option value="m">м</option><option value="kg">кг</option>
+                    </select>
+                </div>
+                <div class="col-md-6"><label class="form-label" for="import-area">Производственный участок</label>
+                    <select id="import-area" name="area_id" class="form-select"></select>
+                </div>
+                <div class="col-12"><label class="form-label" for="import-parent">Родительская позиция</label>
+                    <select id="import-parent" name="parent_row" class="form-select"></select>
+                    <details class="small mt-2" data-branch hidden><summary></summary><ul class="mt-2 mb-0"></ul></details>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="import-match">Складская привязка</label>
+                    <select id="import-match" name="match" class="form-select"></select>
+                    <div class="input-group mt-2">
+                        <input class="form-control" type="search" data-match-search aria-label="Поиск складской номенклатуры" placeholder="Название, марка, диаметр, толщина или размер">
+                        <button type="button" class="btn btn-outline-secondary" data-match-find>Найти</button>
+                    </div>
+                    <p class="small text-body-secondary mt-2 mb-1" data-match-status role="status"></p>
+                    <div class="list-group import-matches" data-match-results></div>
+                    {% if can_manage_grade_matches %}
+                    <a class="d-inline-block small mt-2" href="{% url 'warehouse:grade_matches' %}" target="_blank" rel="noopener">Соответствия марок материалов</a>
+                    <div class="form-check mt-2" data-remember-grade hidden>
+                        <input type="checkbox" class="form-check-input" id="import-remember-grade" name="remember_grade" value="true" disabled>
+                        <label class="form-check-label" for="import-remember-grade">Запомнить соответствие для последующих импортов</label>
+                        <div class="form-text">Выберите металл того же вида и размера. Сохраняйте только подтверждённое предприятием соответствие марок.</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-success">Применить и проверить</button>
+                <button type="button" class="btn btn-outline-secondary" data-reset-edit>Сбросить исправление</button>
+                <button type="button" class="btn btn-outline-secondary" data-close-editor>Закрыть</button>
+            </div>
+        </form>
+    </div>
+</dialog>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Подробности изменения · {{ entry.equipment.name }} — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+<li class="breadcrumb-item"><a href="{% url 'equipment:history' entry.equipment_id %}">История изменений</a></li>
+<li class="breadcrumb-item active" aria-current="page">Подробности</li>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'equipment/composition-comparison.js' %}" defer></script>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Подробности изменения</h1>
+<div class="card card-body">{% include "equipment/_history_entry.html" %}</div>
+{% endblock %}

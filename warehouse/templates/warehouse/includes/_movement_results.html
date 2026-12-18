@@ -1,0 +1,122 @@
+{% if page is not None %}
+<section class="wh-card stock-panel stock-table" aria-labelledby="movementJournalTitle">
+    <div class="wh-card-head">
+        <h2 class="wh-card-title" id="movementJournalTitle">Журнал операций</h2>
+        <span class="small text-body-secondary">Всего записей: {{ page.paginator.count }}</span>
+    </div>
+    <div class="wh-table-wrap" tabindex="0" role="region" aria-label="Таблица движений">
+        <table class="wh-table">
+            <thead>
+                <tr>
+                    <th scope="col">Дата</th>
+                    <th scope="col">Операция</th>
+                    {% if movement_category == 'metal' %}
+                    <th scope="col">Вид металла</th>
+                    <th scope="col">Тип материала</th>
+                    <th scope="col">Марка</th>
+                    {% endif %}
+                    <th scope="col">Номенклатура</th>
+                    <th scope="col" class="num">Кол-во</th>
+                    <th scope="col">Склад</th>
+                    <th scope="col">Заказ / Проект</th>
+                    <th scope="col">Сотрудник</th>
+                    <th scope="col">Комментарий</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in page %}
+                {% with movement=row.movement %}
+                <tr>
+                    <td class="text-nowrap">
+                        <time datetime="{{ row.journal_date|date:'c' }}">
+                            <span class="wh-cell-main">{{ row.journal_date|date:'d.m.Y' }}</span>
+                            <span class="wh-cell-sub">{{ row.journal_date|time:'H:i' }}</span>
+                        </time>
+                    </td>
+                    <td>
+                        <span class="wh-badge wh-badge--{% if row.is_incoming %}in{% else %}out{% endif %}">{{ movement.get_type_display }}</span>
+                        {% if movement.inventory_session_id %}
+                        <a class="wh-cell-sub" href="{% url 'warehouse:inventory_detail' movement.inventory_session_id %}">Инвентаризация №{{ movement.inventory_session_id }}</a>
+                        {% endif %}
+                        {% if movement.is_reverted %}<span class="wh-cell-sub">Отменено</span>{% endif %}
+                    </td>
+                    {% if movement_category == 'metal' %}
+                    <td><span class="wh-item-kind">
+                        {% include 'warehouse/includes/_item_kind_icon.html' with nomenclature=movement.nomenclature category='metal' only %}
+                        {{ movement.nomenclature.kind.name }}
+                    </span></td>
+                    <td>{{ movement.nomenclature.type.name }}</td>
+                    <td>{{ movement.nomenclature.mark.name }}</td>
+                    {% endif %}
+                    <td>
+                        <span class="wh-item-kind">
+                            {% if movement_category != 'metal' %}
+                            {% include 'warehouse/includes/_item_kind_icon.html' with nomenclature=movement.nomenclature category=row.category only %}
+                            {% endif %}
+                            <span>
+                                <span class="wh-cell-main">{% if movement_category == 'metal' %}{{ movement.nomenclature.size_display|default:'—' }}{% else %}{{ movement.nomenclature.name_display }}{% endif %}</span>
+                                {% if movement_category != 'metal' %}<span class="wh-cell-sub">{{ row.category_label }}</span>{% endif %}
+                                {% if movement.inventory_session_id and row.category == 'metal' %}
+                                <span class="wh-cell-sub">
+                                    {% if movement.width_mm and movement.height_mm %}{{ movement.width_mm }} × {{ movement.height_mm }} мм{% else %}{{ movement.length_mm }} мм за кусок{% endif %}
+                                </span>
+                                {% endif %}
+                            </span>
+                        </span>
+                    </td>
+                    <td class="num text-nowrap">
+                        <span class="wh-qty">{{ row.amount|floatformat:'-3' }}</span>
+                        <span class="wh-unit">{{ row.unit }}</span>
+                        {% if row.show_piece_count %}
+                        <span class="wh-cell-sub">{{ row.piece_count }} шт</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ movement.warehouse.name }}</td>
+                    <td>
+                        {% if movement.order %}
+                        <span class="wh-cell-main">{{ movement.order.number }}</span>
+                        <span class="wh-cell-sub">{{ movement.order.name }}</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        {{ movement.user_ref|default:'—' }}
+                        {% if movement.issued_to %}<span class="wh-cell-sub">{{ movement.issued_to }}</span>{% endif %}
+                    </td>
+                    <td class="text-break">{{ movement.comment|default:'—' }}</td>
+                </tr>
+                {% endwith %}
+                {% empty %}
+                <tr>
+                    <td colspan="{% if movement_category == 'metal' %}11{% else %}8{% endif %}">
+                        <div class="wh-empty"><p>Движения не найдены</p></div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page.has_other_pages %}
+    <nav class="p-3 d-flex flex-wrap align-items-center justify-content-center gap-2" aria-label="Страницы журнала">
+        {% if page.has_previous %}
+        <a class="btn stock-reset btn-sm" data-filter-page="{{ page.previous_page_number }}"
+           href="{% url movement_route %}{% querystring page=page.previous_page_number %}">Назад</a>
+        {% endif %}
+        <span class="small">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a class="btn stock-reset btn-sm" data-filter-page="{{ page.next_page_number }}"
+           href="{% url movement_route %}{% querystring page=page.next_page_number %}">Далее</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% else %}
+<div class="alert alert-danger mb-0" role="alert">
+    {% for field in filters %}
+    {% if field.errors %}
+    <div id="{{ field.auto_id }}_error" data-filter-error-for="{{ field.name }}">
+        {{ field.label }}. {{ field.errors|join:' ' }}
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,52 @@
+<section class="card card-body mb-3" data-order-selection>
+    <h2 class="h5">Ежедневные задания · {{ day|date:'d.m.Y' }}</h2>
+    {% include "orders/management/filters.html" %}
+    {% if 'plan' in rights %}
+    <div class="mb-3"><a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'daily' %}?day={{ day|date:'Y-m-d' }}" data-order-command data-order-use-selection>Изменить план на дату</a></div>
+    {% endif %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr>
+            {% if 'plan' in rights %}<th><input class="form-check-input" type="checkbox" data-order-select-all aria-label="Выбрать все назначения на странице"></th>{% endif %}
+            <th>Сотрудник</th><th>Задание</th><th>План</th><th>Выполнение</th>
+        </tr></thead>
+        <tbody>{% for row in daily_page %}{% with assignment=row.assignment %}<tr>
+            {% if 'plan' in rights %}<td><input class="form-check-input" type="checkbox" name="assignment_ids" value="{{ assignment.pk }}" data-order-select aria-label="Выбрать назначение {{ assignment.pk }}"></td>{% endif %}
+            <td>{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}</td>
+            <td><a href="{% url 'orders:detail' order.pk %}?section={% if assignment.task.is_rework %}rework{% else %}tasks{% endif %}&amp;task={{ assignment.task_id }}">№ {{ assignment.task_id }} · {{ assignment.task.area.name }} · {{ assignment.task.assembly.name|default:'Оборудование' }}</a></td>
+            <td>{% if row.planned %}Запланировано{% elif row.carried %}Перенесено{% else %}Вне плана{% endif %}
+                {% if row.original %}<small class="d-block text-body-secondary">Исходная дата {{ row.original|date:'d.m.Y' }}</small>{% endif %}</td>
+            <td>{% if row.completed_by_date %}Выполнено
+                {% elif row.reported %}Частично выполнено
+                {% elif row.worked %}В работе
+                {% else %}Не завершено{% endif %}</td>
+        </tr>{% endwith %}{% empty %}<tr><td colspan="5">Работ на эту дату нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_pagination.html" with page=daily_page %}
+</section>
+<section class="card card-body">
+    <h2 class="h5">Сроки этапов</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:calendar' %}?mode=gantt&amp;order={{ order.pk }}">График заказа</a>
+        {% if 'plan' in rights %}<a class="btn btn-sm btn-primary" data-order-command href="{% url 'orders:calendar_plan' order.pk %}">Изменить плановые сроки</a>{% endif %}
+    </div>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Этап</th><th>Начало по плану</th><th>Окончание по плану</th><th>Фактическое начало</th><th>Фактическое окончание</th></tr></thead>
+        <tbody>
+        <tr>
+            <th scope="row">Производственный заказ</th>
+            <td>{{ order.planned_start|date:'d.m.Y'|default:'—' }}</td><td>{{ order.planned_end|date:'d.m.Y'|default:'—' }}</td>
+            <td>{{ order_dates.0|date:'d.m.Y'|default:'—' }}</td><td>{{ order_dates.1|date:'d.m.Y'|default:'—' }}</td>
+        </tr>
+        {% for stage in stage_page %}<tr>
+            <td>{{ stage.label }}{% if stage.warning %}<small class="d-block text-warning-emphasis">Сроки за границами заказа</small>{% endif %}</td>
+            <td>{{ stage.planned_start|date:'d.m.Y'|default:'—' }}</td><td>{{ stage.planned_end|date:'d.m.Y'|default:'—' }}</td>
+            <td>{{ stage.actual_start|date:'d.m.Y'|default:'—' }}</td><td>{{ stage.actual_end|date:'d.m.Y'|default:'—' }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if stage_page.has_other_pages %}
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Страницы этапов">
+        {% if stage_page.has_previous %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring stage_page=stage_page.previous_page_number %}">Назад</a>{% endif %}
+        <span class="small">Страница {{ stage_page.number }} из {{ stage_page.paginator.num_pages }}</span>
+        {% if stage_page.has_next %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring stage_page=stage_page.next_page_number %}">Далее</a>{% endif %}
+    </nav>{% endif %}
+</section>

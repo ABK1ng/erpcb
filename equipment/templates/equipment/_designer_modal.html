@@ -1,0 +1,21 @@
+{% if designer_form %}
+    <div class="modal fade" id="equipment-designer" tabindex="-1" aria-labelledby="equipment-designer-title" data-equipment-modal{% if designer_form.errors %} data-reopen{% endif %}>
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="post" action="{% url 'equipment:assign_designer' equipment.pk %}" class="modal-content">
+                {% csrf_token %}
+                <input type="hidden" name="version_id" value="{{ version.pk }}">
+                <input type="hidden" name="revision" value="{{ version.revision }}">
+                <input type="hidden" name="equipment_updated_at" value="{{ equipment.updated_at.isoformat }}">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="equipment-designer-title">Назначить ответственного</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">{% include "equipment/_form_fields.html" with form=designer_form %}</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endif %}

@@ -1,0 +1,12 @@
+{% if row.children %}
+<details{% if row.key == 'order' %} open{% endif %}>
+    <summary class="production-gantt-row border-top bg-body-tertiary">
+        {% include "orders/_gantt_item.html" %}
+    </summary>
+    <div class="production-gantt-children">
+        {% for child in row.children %}{% include "orders/_gantt_row.html" with row=child %}{% endfor %}
+    </div>
+</details>
+{% else %}
+<div class="production-gantt-row border-top">{% include "orders/_gantt_item.html" %}</div>
+{% endif %}

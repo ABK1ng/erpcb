@@ -1,0 +1,23 @@
+<details class="equipment-version-list mt-2" data-version-list>
+    <summary class="text-success-emphasis">Технические версии ({{ versions|length }})</summary>
+    <div class="table-responsive mt-2">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">Версия</th><th scope="col">Статус</th><th scope="col">Ответственный</th><th scope="col">Создана</th><th scope="col">Утверждена</th></tr></thead>
+            <tbody>
+            {% for other in versions %}
+            <tr{% if other.status == 'approved' %} class="table-success"{% endif %}>
+                <th scope="row">
+                    <a href="{% url 'equipment:version_detail' equipment.pk other.pk %}"
+                       data-version-url="{% url 'equipment:structure' equipment.pk other.pk %}"
+                       {% if other.pk == version.pk %}aria-current="page"{% endif %}>{{ other.number }}</a>
+                </th>
+                <td>{% include "equipment/_status.html" with version=other only %}{% if other.status == 'approved' %} <span class="fw-semibold small">Действующая</span>{% endif %}</td>
+                <td>{{ equipment.responsible_designer|default_if_none:'Не назначен' }}</td>
+                <td><time datetime="{{ other.created_at|date:'c' }}">{{ other.created_at|date:'d.m.Y H:i' }}</time></td>
+                <td>{% if other.approved_at %}<time datetime="{{ other.approved_at|date:'c' }}">{{ other.approved_at|date:'d.m.Y H:i' }}</time>{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</details>

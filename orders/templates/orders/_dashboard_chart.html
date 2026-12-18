@@ -1,0 +1,26 @@
+{% load l10n orders_dashboard %}
+<section class="card card-body h-100">
+    <h3 class="h6">{{ chart.title }}</h3>
+    {% if chart.rows %}
+    <div class="d-flex flex-wrap gap-3 small mb-2">
+        {% for label in chart.labels %}<span><span class="badge {% if forloop.first %}text-bg-success{% else %}text-bg-primary{% endif %}">&nbsp;</span> {{ label }}</span>{% endfor %}
+    </div>
+    <div class="overflow-auto" style="max-height: 20rem">
+        {% for row in chart.rows %}
+        <div class="small mb-2">
+            <div class="fw-semibold">{% if row.label.year %}{{ row.label|date:'d.m.Y' }}{% else %}{{ row.label }}{% endif %}</div>
+            {% for bar in row.bars %}
+            <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-grow-1" style="height:.4rem" aria-hidden="true">
+                    <div class="progress-bar {% if forloop.first %}bg-success{% else %}bg-primary{% endif %}" style="width:{{ bar.width|unlocalize }}%"></div>
+                </div>
+                <span class="text-nowrap"><span class="visually-hidden">{{ bar.label }} </span>{% if bar.value is None %}—{% elif chart.duration %}{{ bar.value|labor_time }}{% else %}{{ bar.value }}{% endif %}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="small text-body-secondary mb-0">{{ chart.empty }}</p>
+    {% endif %}
+</section>

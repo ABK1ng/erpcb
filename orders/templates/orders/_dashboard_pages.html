@@ -1,0 +1,8 @@
+{% load orders_dashboard %}
+{% if page.has_other_pages %}
+<nav class="d-flex flex-wrap align-items-center gap-2 mt-2" aria-label="Страницы раздела">
+    {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% dashboard_page param page.previous_page_number %}{% if anchor %}#{{ anchor }}{% endif %}" data-order-link>Назад</a>{% endif %}
+    <span class="small">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% dashboard_page param page.next_page_number %}{% if anchor %}#{{ anchor }}{% endif %}" data-order-link>Далее</a>{% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,22 @@
+<div class="modal fade" id="equipment-icon-modal" tabindex="-1" aria-labelledby="equipment-icon-title" data-equipment-modal{% if icon_form.errors %} data-reopen{% endif %}>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="post" action="{% url 'equipment:update_icon' equipment.pk %}" class="modal-content" data-visual-target="equipment-model-icon">
+            {% csrf_token %}
+            <input type="hidden" name="version_id" value="{{ version.pk }}">
+            <input type="hidden" name="revision" value="{{ version.revision }}">
+            <input type="hidden" name="equipment_updated_at" value="{{ equipment.updated_at.isoformat }}">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="equipment-icon-title">Изменить иконку</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                {% include "equipment/_form_fields.html" with form=icon_form %}
+                <p class="small text-danger mb-0" data-visual-error role="alert" hidden></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>

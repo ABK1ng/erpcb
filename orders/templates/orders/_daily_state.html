@@ -1,0 +1,10 @@
+<span class="text-body-secondary">
+    {% if row.planned %}План на день{% elif row.carried %}Перенесено{% else %}Вне плана на день{% endif %}
+    {% if row.original %} · Исходная дата {{ row.original|date:'d.m.Y' }}{% endif %}
+</span>
+<span class="d-block{% if row.completed_by_date %} text-success{% endif %}">
+    {% if row.completed_by_date %}Выполнено
+    {% elif row.reported %}Частично выполнено
+    {% elif row.worked %}В работе
+    {% else %}Не завершено{% endif %}
+</span>

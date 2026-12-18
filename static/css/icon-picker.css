@@ -1,0 +1,24 @@
+.icon-picker-scroll {
+    max-block-size: min(12rem, 32dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    padding: .2rem;
+}
+
+.icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+    gap: .375rem;
+}
+
+.icon-picker-grid .btn {
+    min-height: 2.5rem;
+    padding: .25rem;
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.icon-picker-grid .btn-outline-secondary:not(:hover):not(:active) {
+    color: var(--bs-body-color);
+}

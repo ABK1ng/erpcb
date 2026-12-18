@@ -1,0 +1,25 @@
+<div data-icon-picker data-fallback="{{ fallback }}"{% if source %} data-source="{{ source }}"{% endif %}>
+    {{ select }}
+    <div data-icon-controls hidden>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <span class="d-inline-flex align-items-center gap-2 small bg-body-tertiary border rounded px-2 py-1" data-icon-preview role="status">
+                <i class="ti fs-5" aria-hidden="true"></i><span></span>
+            </span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-icon-toggle aria-expanded="false" aria-controls="{{ picker_id }}-options">Выбрать иконку</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-icon-reset>Сбросить</button>
+        </div>
+        <div class="border rounded p-2 mt-2 bg-body" id="{{ picker_id }}-options" data-icon-options hidden>
+            <div class="d-grid gap-2 mb-2">
+                <input type="search" class="form-control form-control-sm" aria-label="Поиск иконок" placeholder="Поиск иконок" data-icon-search>
+                <select class="form-select form-select-sm" aria-label="Категория иконок" data-icon-group>
+                    <option value="">Все категории иконок</option>
+                    {% for key, label in groups %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="icon-picker-scroll" data-icon-scroll>
+                <div class="icon-picker-grid" data-icon-grid role="group" aria-label="Доступные иконки"></div>
+            </div>
+            <p class="small text-body-secondary mb-0" data-icon-empty hidden>Подходящих иконок нет.</p>
+        </div>
+    </div>
+</div>

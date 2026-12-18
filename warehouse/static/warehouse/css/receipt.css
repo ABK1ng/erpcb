@@ -1,6 +1,5 @@
 /* =========================================================
-   Приём металла — стили модалки-мастера.
-   Грузится только там, где подключён _receipt_modal.html
+   Общие стили модальных форм приёма и списания металла.
    ========================================================= */
 
 /* Fix: --aps-* не переопределялись в тёмной теме — из-за этого
@@ -52,7 +51,8 @@
 /* ---------- Шаги ---------- */
 .step { display: none; animation: stepIn .35s var(--ease-out); }
 .step.active { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-#step2 form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#step2 form, #writeoffForm, #goodsMovementForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#writeoffForm legend { float: none; }
 @keyframes stepIn {
     from { opacity: 0; transform: translateY(8px); }
     to   { opacity: 1; transform: translateY(0); }

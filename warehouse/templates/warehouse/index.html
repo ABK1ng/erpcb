@@ -1,20 +1,18 @@
-{% extends "base.html" %}
+{% extends "warehouse/base.html" %}
 {% load static %}
 
 {% block title %}{{ page_title }} — APS ERP{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'warehouse/css/warehouse.css' %}">
+{% block warehouse_css %}
 <link rel="stylesheet" href="{% static 'warehouse/css/receipt.css' %}">
+<link rel="stylesheet" href="{% static 'warehouse/css/write_off.css' %}">
 {% endblock %}
 
 {% block breadcrumb_items %}
 <li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
 {% endblock %}
 
-{% block content %}
-<div class="wh-page">
-
+{% block warehouse_header %}
     <div class="wh-head">
         <div>
             <h1 class="wh-title">{{ page_title }}</h1>
@@ -23,24 +21,33 @@
 
         <div class="wh-head-actions">
             {# TODO: подключить, когда появятся соответствующие разделы #}
-            <button class="wh-btn-action btn-dictionaries" type="button">
+            <button class="wh-btn-action wh-btn-action--neutral" type="button">
                 <i class="ti ti-books"></i><span>Справочники</span>
             </button>
-            <button class="wh-btn-action btn-shortage" type="button">
+            <button class="wh-btn-action wh-btn-action--danger" type="button">
                 <i class="ti ti-alert-triangle"></i><span>Нехватка</span>
             </button>
         </div>
     </div>
+{% endblock %}
 
-    {% include "warehouse/includes/_warehouse_menu.html" %}
-    {% include "warehouse/includes/_quick_actions.html" %}
-    {% include "warehouse/includes/_movements_tables.html" %}
+{% block warehouse_content %}
+{% include "warehouse/includes/_quick_actions.html" %}
+{% include "warehouse/includes/_movements_tables.html" %}
+{% endblock %}
 
-</div>
-{% include "warehouse/includes/_receipt_modal.html" %}
+{% block warehouse_modals %}
+{% if warehouse_access.capabilities.receive_metal %}{% include "warehouse/includes/_receipt_modal.html" %}{% endif %}
+{% if warehouse_access.capabilities.write_off_metal %}{% include "warehouse/includes/_modal_write_off_metal.html" %}{% endif %}
+{% if warehouse_access.capabilities.receive_goods or warehouse_access.capabilities.write_off_goods %}
+    {% include "warehouse/includes/_goods_movement_modal.html" %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
+{% include "warehouse/includes/_notifications.html" %}
 <script src="{% static 'warehouse/js/warehouse.js' %}"></script>
 <script src="{% static 'warehouse/js/receipt.js' %}"></script>
+<script src="{% static 'warehouse/js/write_off.js' %}"></script>
+<script src="{% static 'warehouse/js/goods_movement.js' %}"></script>
 {% endblock %}
