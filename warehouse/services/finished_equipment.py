@@ -49,11 +49,15 @@ def finished_equipment_visible(*, actor, access=None):
 def pending_finished_equipment(*, actor):
     access = OrderAccess.for_user(actor)
     orders = access.filter_orders(category='shipping').filter(status=Status.ACCEPTED, stored_at=None)
-    if not access.allows('receive') or not _warehouse_scope(access, actor, WarehouseOperation.RECEIVE_GOODS).filter(
-        is_active=True,
-    ).exists():
+    if not can_receive_finished_equipment(actor=actor, access=access):
         return orders.none()
     return orders
+
+
+def can_receive_finished_equipment(*, actor, access):
+    return access.allows('receive') and _warehouse_scope(access, actor, WarehouseOperation.RECEIVE_GOODS).filter(
+        is_active=True,
+    ).exists()
 
 
 def finished_destinations(*, actor, order, source=None):

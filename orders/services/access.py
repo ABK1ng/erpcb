@@ -211,7 +211,10 @@ class OrderAccess:
         return DESIGNER in roles or any('view' in _GRANTS.get(role, ()) for role in roles) or self._areas().exists()
 
     def can_view_workspace(self):
-        return self.is_superuser or self._areas().exists()
+        return self.is_superuser or self.has_work_area()
+
+    def has_work_area(self):
+        return self._areas().exists()
 
     def can_view_calendar(self):
         return self.can_view_catalog()
@@ -307,6 +310,11 @@ class OrderAccess:
             return intervals
         return intervals.filter(user_id=self.user_id, assignment__in=self.own_assignments(order_id))
 
+    def unfinished_own_assignments(self, order_id=None):
+        return self.own_assignments(order_id).filter(
+            finished_at=None, task_id__in=internal_remaining().values('task_id'),
+        ).exclude(task__status=m.WorkTask.Status.COMPLETED).filter(Q(enabled=True) | Q(task__shared_queue=True))
+
     def worker_tasks(self, order_id, state='assigned'):
         """Личная очередь даже при совмещении с должностью руководителя."""
         if state == 'queue':
@@ -319,9 +327,7 @@ class OrderAccess:
         if state == 'completed':
             own = own.filter(finished_at__isnull=False)
         else:
-            own = own.filter(finished_at=None, task_id__in=internal_remaining().values('task_id')).exclude(
-                task__status=m.WorkTask.Status.COMPLETED,
-            ).filter(Q(enabled=True) | Q(task__shared_queue=True))
+            own = self.unfinished_own_assignments(order_id)
             if state == 'active':
                 own = own.filter(Exists(active))
             elif state == 'paused':

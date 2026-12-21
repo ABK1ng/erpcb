@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Главная — APS ERP{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Здравствуйте, {{ user.get_full_name|default:user.username }}!</h1>
+        <p class="page-subtitle mb-1">
+            {% for position in positions %}{{ position.name }}{% if not forloop.last %}, {% endif %}{% empty %}Действующих должностей нет{% endfor %}
+        </p>
+        <time class="text-body-secondary" datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"j E Y" }}</time>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if quick_links %}
+<nav class="mb-4" aria-labelledby="dashboard-links">
+    <h2 class="h5 mb-2" id="dashboard-links">Быстрые переходы</h2>
+    <div class="d-flex flex-wrap gap-2">
+        {% for label, url in quick_links %}
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url }}">{{ label }}</a>
+        {% endfor %}
+    </div>
+</nav>
+{% endif %}
+
+<div class="row g-3">
+    {% for card in cards %}
+    <div class="col-12 col-sm-6 col-xl-4" data-dashboard-card="{{ card.key }}">
+        <div class="stat-card position-relative h-100">
+            <div class="stat-card-icon"><i class="ti ti-{{ card.icon }}" aria-hidden="true"></i></div>
+            <div class="stat-card-body">
+                <a class="stat-card-label stretched-link text-decoration-none" href="{{ card.url }}">{{ card.label }}</a>
+                <div class="stat-card-value{% if card.key == 'current_task' %} fs-5{% endif %}">{{ card.value }}</div>
+                {% if card.detail %}<div class="stat-card-hint">{{ card.detail }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

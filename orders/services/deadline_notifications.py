@@ -22,7 +22,7 @@ def _dates(today, offsets):
     return [today + timedelta(days=offset) for offset in offsets]
 
 
-def _daily_plans():
+def ongoing_daily_plans():
     return DailyAssignment.objects.filter(
         assignment__enabled=True, assignment__finished_at=None,
         assignment__member__left_at=None, assignment__member__joined_at__lte=timezone.now(),
@@ -30,7 +30,7 @@ def _daily_plans():
     ).exclude(assignment__task__status=WorkTask.Status.COMPLETED)
 
 
-def _stages():
+def ongoing_work_stages():
     return PlanStage.objects.filter(
         Q(task_id__isnull=False) | Q(assembly_id__isnull=False),
         order__status__in=IN_PRODUCTION, actual_end=None,
@@ -63,8 +63,8 @@ def _check_order(order_id, today, recipients):
         return created
 
     work_dates = _dates(today, WORK_OFFSETS)
-    stages = list(_stages().filter(order=order, planned_end__in=work_dates).select_related('task'))
-    daily = _daily_plans().filter(assignment__task__order=order).values(
+    stages = list(ongoing_work_stages().filter(order=order, planned_end__in=work_dates).select_related('task'))
+    daily = ongoing_daily_plans().filter(assignment__task__order=order).values(
         'assignment_id', 'assignment__task_id',
     ).annotate(due=Max('date')).filter(due__in=work_dates)
     due_tasks = {(row['assignment__task_id'], row['due']) for row in daily}
@@ -91,7 +91,7 @@ def check_deadlines():
     work_dates = _dates(today, WORK_OFFSETS)
     candidates = ProductionOrder.objects.filter(
         Q(planned_shipping__in=_dates(today, SHIPPING_OFFSETS), shipped_at=None) & ~Q(status=S.SHIPPED)
-        | Q(pk__in=_stages().filter(planned_end__in=work_dates).values('order_id'))
-        | Q(pk__in=_daily_plans().filter(date__in=work_dates).values('assignment__task__order_id')),
+        | Q(pk__in=ongoing_work_stages().filter(planned_end__in=work_dates).values('order_id'))
+        | Q(pk__in=ongoing_daily_plans().filter(date__in=work_dates).values('assignment__task__order_id')),
     )
     return sum(_check_order(pk, today, recipients) for pk in candidates.order_by('pk').values_list('pk', flat=True))

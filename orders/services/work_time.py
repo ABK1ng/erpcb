@@ -121,11 +121,20 @@ def measured_intervals(intervals, begin, finish):
             yield interval, elapsed
 
 
-def own_workday_time(access, now):
-    intervals = WorkInterval.objects.filter(user_id=access.user_id, assignment__in=access.own_assignments())
-    active = intervals.filter(end=None, start__lte=now).filter(Q(limit=None) | Q(limit__gt=now)).annotate(
+def _active_own_interval(intervals, now):
+    return intervals.filter(end=None, start__lte=now).filter(Q(limit=None) | Q(limit__gt=now)).annotate(
         task_id=F('assignment__task_id'), order_revision=F('assignment__task__order__revision'),
     ).first()
+
+
+def current_work_interval(access, now):
+    intervals = WorkInterval.objects.filter(user_id=access.user_id, assignment__in=access.own_assignments())
+    return _active_own_interval(intervals, now)
+
+
+def own_workday_time(access, now):
+    intervals = WorkInterval.objects.filter(user_id=access.user_id, assignment__in=access.own_assignments())
+    active = _active_own_interval(intervals, now)
     begin = at(local(now).date(), time.min)
     today = dict.fromkeys(TimeKind.values, timedelta())
     task_time = timedelta()
