@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Доступ ограничен — APS ERP{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Шаблоны оборудования</li>{% endblock %}
+
+{% block content %}
+<section class="card card-body p-4">
+    <h1 class="h4">Доступ ограничен</h1>
+    <p class="text-body-secondary">{{ reason }}</p>
+    <div><a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">На главную</a></div>
+</section>
+{% endblock %}

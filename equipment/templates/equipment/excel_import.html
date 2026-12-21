@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Импорт Excel — APS ERP{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+{% if target %}<li class="breadcrumb-item"><a href="{{ target.url }}">{{ target.name }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">Импорт Excel</li>
+{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/icon-picker.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'equipment/excel-import.css' %}">
+{% endblock %}
+{% block page_header %}
+<h1 class="h3 fw-bold">Импорт оборудования из Excel</h1>
+{% if target %}
+<p class="text-body-secondary mb-4">{{ target.label }} · {{ target.name }} · Версия {{ target.number }} · {{ target.status }}</p>
+{% else %}
+<p class="text-body-secondary mb-4">Производственный отчёт станет новым шаблоном с черновиком версии 1.0.</p>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div id="excel-import" data-start-url="{{ start_url }}">
+    <ol class="import-steps list-unstyled mb-4" aria-label="Шаги импорта">
+        <li><button type="button" data-go="1" class="btn btn-outline-success w-100" aria-current="step"><span>1</span> {% if target %}Файл{% else %}Файл и реквизиты{% endif %}</button></li>
+        <li><button type="button" data-go="2" class="btn btn-outline-success w-100" disabled><span>2</span> Анализ</button></li>
+        <li><button type="button" data-go="3" class="btn btn-outline-success w-100" disabled><span>3</span> Проверка состава</button></li>
+        <li><button type="button" data-go="4" class="btn btn-outline-success w-100" disabled><span>4</span> Подтверждение</button></li>
+    </ol>
+    <div class="alert alert-danger" data-error role="alert" hidden></div>
+    <div class="alert alert-warning" data-changes role="status" hidden></div>
+    <div class="alert alert-info py-2" data-loading role="status" hidden>
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><span data-loading-text></span>
+    </div>
+    <noscript><div class="alert alert-warning">Для работы с мастером импорта включите JavaScript.</div></noscript>
+    <section data-step="1" aria-labelledby="import-upload-title">
+        {% if recent_sessions %}
+        <details class="card card-body mb-3">
+            <summary class="fw-semibold">Продолжить незавершённый импорт</summary>
+            <ul class="mb-0 mt-2">
+                {% for session in recent_sessions %}
+                <li><a href="{% url 'equipment:excel_import_session' session.pk %}">{% if session.details.name %}{{ session.details.name }} — {% endif %}{{ session.filename }}</a></li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+        <form data-upload method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="row g-3">
+                <div class="col-lg-5">
+                    <div class="card card-body h-100">
+                        <h2 class="h5" id="import-upload-title">Производственный отчёт</h2>
+                        <label class="import-drop rounded p-4 text-center" for="import-workbook" data-drop>
+                            <i class="ti ti-cloud-upload fs-1 text-success d-block" aria-hidden="true"></i>
+                            <strong data-file-action>Выберите файл или перетащите его сюда</strong>
+                            <span class="d-block small text-body-secondary mt-2">XLSX или XLSM, до 8 МиБ</span>
+                        </label>
+                        <input class="form-control mt-2" type="file" id="import-workbook" name="workbook" accept=".xlsx,.xlsm">
+                        <p class="small fw-semibold text-break mt-2 mb-0" data-filename hidden></p>
+                        <p class="small text-body-secondary mt-3 mb-0">Нужен один лист с номером позиции, обозначением, наименованием, характером работ, материалом, длиной заготовки и количеством. Номера подузлов задаются текстом, например 1.2. Количество указывается на родительский узел, длина — в миллиметрах.</p>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card card-body h-100">
+                        {% if target %}
+                        <h2 class="h5">{{ target.label }}</h2>
+                        <p>{{ target.name }} · Версия {{ target.number }} · {{ target.status }}</p>
+                        {% if target.mode == 'replace' %}
+                        <p>Состав черновика будет полностью заменён после подтверждения. Реквизиты и история версии сохранятся.</p>
+                        {% else %}
+                        <p>Из Excel будет создан независимый черновик с новым номером. Утверждённая версия продолжит действовать.</p>
+                        {% endif %}
+                        {% else %}
+                        <h2 class="h5">Реквизиты оборудования</h2>
+                        {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                            {% if field.name == 'category' %}{% include "equipment/_category_input.html" %}{% else %}{{ field }}{% endif %}
+                            <div class="small text-danger mt-1" data-field-error="{{ field.name }}" hidden></div>
+                        </div>
+                        {% endfor %}
+                        {% endif %}
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-success"><i class="ti ti-analyze" aria-hidden="true"></i> Анализировать</button>
+                            <button type="button" class="btn btn-outline-secondary" data-go="2" hidden>Вернуться к анализу</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+        {% if inline_category_form %}
+        <form id="equipment-inline-category" method="post" action="{% url 'equipment:create_category' %}">{% csrf_token %}</form>
+        {% endif %}
+    </section>
+    <section data-step="2" aria-labelledby="import-analysis-title" hidden>
+        <h2 class="h5 mb-3" id="import-analysis-title">Предварительный анализ</h2>
+        <dl class="import-stats mb-4" data-stats></dl>
+        <div class="row g-3 mb-3" data-diagnostics></div>
+        <button type="button" class="btn btn-outline-secondary" data-go="1">Назад</button>
+        <button type="button" class="btn btn-success" data-go="3">Проверить состав</button>
+    </section>
+    <section data-step="3" aria-labelledby="import-review-title" hidden>
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+            <div><h2 class="h5 mb-1" id="import-review-title">Распознанный состав</h2><p class="small mb-0" data-unresolved></p></div>
+            <button type="button" class="btn btn-outline-success" data-action="reanalyze"><i class="ti ti-refresh" aria-hidden="true"></i> Повторить анализ</button>
+        </div>
+        {% include "equipment/_import_unknown_grades.html" %}
+        <div class="card card-body mb-3">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-5"><label class="form-label" for="import-search">Поиск по составу</label><input id="import-search" class="form-control" type="search" placeholder="Номер, строка, наименование, обозначение, материал"></div>
+                <div class="col-md-4"><label class="form-label" for="import-filter">Показать</label>
+                    <select id="import-filter" class="form-select">
+                        <option value="">Все позиции</option><option value="assembly">Сборочные узлы</option>
+                        <option value="part">Изготавливаемые детали</option><option value="purchased">Покупные комплектующие</option>
+                        <option value="manual">Требуют ручного решения</option><option value="errors">Критические ошибки</option>
+                        <option value="warnings">Предупреждения</option><option value="unlinked">Без складской привязки</option>
+                        <option value="excluded">Исключённые позиции</option>
+                        <option value="recognized_material">Распознанные материалы</option><option value="auto_link">Автоматические привязки</option>
+                        <option value="grade_link">Через справочник марок</option><option value="unlinked_material">Материалы без привязки</option>
+                        <option value="unknown_mark">Неизвестные марки</option><option value="ambiguous_match">Неоднозначные совпадения</option>
+                        <option value="purchased_internal">Внутренние элементы покупок</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button class="btn btn-outline-secondary" type="button" data-expand aria-label="Раскрыть все ветви" title="Раскрыть все ветви"><i class="ti ti-chevrons-down" aria-hidden="true"></i></button>
+                    <button class="btn btn-outline-secondary" type="button" data-collapse aria-label="Свернуть все ветви" title="Свернуть все ветви"><i class="ti ti-chevrons-up" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle import-table" aria-label="Структура оборудования">
+                    <thead><tr><th>Позиция / строка</th><th>Наименование / чертёж</th><th>Тип</th><th>Кол-во</th><th>Материал / норма</th><th>Участки</th><th>Проверка</th></tr></thead>
+                    <tbody data-tree></tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-page="-1">Назад</button>
+                <span class="small" data-page-label aria-live="polite"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-page="1">Вперёд</button>
+            </div>
+        </div>
+        <div class="row g-3 mb-3" data-diagnostics></div>
+        <button type="button" class="btn btn-outline-secondary" data-go="2">Назад</button>
+        <button type="button" class="btn btn-success" data-go="4">Открыть итог импорта</button>
+    </section>
+    <section data-step="4" aria-labelledby="import-confirm-title" hidden>
+        <h2 class="h5" id="import-confirm-title">Итог импорта</h2>
+        <p class="alert alert-warning" data-unsaved hidden>Примените изменения на первом шаге перед подтверждением.</p>
+        <div class="card card-body mb-3" data-confirm-details></div>
+        <div data-summary></div>
+        <div class="row g-3 mb-3" data-diagnostics></div>
+        {% if target.mode == 'replace' %}
+        <div class="alert alert-warning mb-3">
+            <p class="mb-2">Новый файл полностью заменит состав черновика. Ручные дополнения и изменения, которых нет в новом составе, будут потеряны.</p>
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="import-replace-confirmed" data-replace-confirmed disabled>
+                <label class="form-check-label" for="import-replace-confirmed">Подтверждаю полную замену технического состава черновика</label>
+            </div>
+        </div>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary" data-go="3">Назад</button>
+            {% if target %}<button type="button" class="btn btn-outline-success" data-action="reanalyze"><i class="ti ti-refresh" aria-hidden="true"></i> Повторить анализ и сравнение</button>{% endif %}
+            <button type="button" class="btn btn-success" data-action="confirm" disabled><i class="ti ti-check" aria-hidden="true"></i> {% if target.mode == 'replace' %}Заменить состав{% elif target %}Создать новую версию{% else %}Создать черновик 1.0{% endif %}</button>
+        </div>
+    </section>
+    <div class="mt-4"><button type="button" class="btn btn-outline-danger" data-action="cancel" hidden>Отменить импорт</button></div>
+    {% include "equipment/_import_editor.html" %}
+</div>
+{{ state|json_script:"import-initial-state" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'equipment/category-input.js' %}" defer></script>
+<script src="{% static 'js/icon-picker.js' %}?v=2" defer></script>
+<script src="{% static 'equipment/composition-comparison.js' %}" defer></script>
+<script src="{% static 'equipment/import-grade-matches.js' %}" defer></script>
+<script src="{% static 'equipment/excel-import.js' %}" defer></script>
+{% endblock %}

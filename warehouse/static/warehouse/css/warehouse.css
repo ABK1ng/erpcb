@@ -37,17 +37,17 @@
 }
 .wh-btn-action i { font-size: 16px; }
 
-.btn-dictionaries {
+.wh-btn-action--neutral {
     color: var(--muted); background: var(--surface-3); border-color: var(--border-strong);
 }
-.btn-dictionaries:hover {
+.wh-btn-action--neutral:hover {
     background: var(--surface); color: var(--accent);
     border-color: var(--accent); transform: translateY(-1px);
     box-shadow: var(--shadow-md);
 }
 
-.btn-shortage { color: #fff; background: var(--red); border-color: var(--red); }
-.btn-shortage:hover {
+.wh-btn-action--danger { color: #fff; background: var(--red); border-color: var(--red); }
+.wh-btn-action--danger:hover {
     background: #d63026; border-color: #d63026;
     transform: translateY(-1px); box-shadow: 0 4px 12px rgba(240, 68, 56, .3);
 }
@@ -59,7 +59,7 @@
 
 /* ---------- Меню склада ---------- */
 .wh-menu {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px;
 }
 .wh-menu-item {
     display: flex; align-items: center; gap: 10px; padding: 12px 14px;
@@ -88,9 +88,8 @@
 
 /* ---------- Быстрые действия ---------- */
 .wh-actions {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px;
 }
-@media (max-width: 1199.98px) { .wh-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 575.98px)  { .wh-actions { grid-template-columns: 1fr; } }
 
 .wh-action {
@@ -121,9 +120,8 @@
 
 /* ---------- Сетка таблиц ---------- */
 .wh-tables {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 20px;
 }
-@media (max-width: 1279.98px) { .wh-tables { grid-template-columns: 1fr; } }
 
 /* ---------- Карточка-таблица ---------- */
 .wh-card {
@@ -143,6 +141,12 @@
     width: 36px; height: 36px; flex: 0 0 auto;
     display: grid; place-items: center; border-radius: 10px; font-size: 18px;
     background: var(--green-soft); color: var(--green);
+}
+.wh-actions .wh-action-icon,
+.wh-tables .wh-card-icon,
+.stock-panel .wh-card-icon {
+    background: color-mix(in srgb, var(--text) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--text) 34%, var(--border));
 }
 .wh-card-title { margin: 0; font-size: .9375rem; font-weight: 600; }
 .wh-card-sub { margin: 2px 0 0; font-size: .72rem; color: var(--muted); }
@@ -182,6 +186,14 @@
 
 .wh-cell-main { display: block; font-weight: 600; font-size: .79rem; }
 .wh-cell-sub  { display: block; margin-top: 1px; font-size: .68rem; color: var(--muted); }
+
+.wh-item-kind { display: inline-flex; gap: 8px; align-items: center; vertical-align: middle; }
+.wh-item-kind-icon {
+    display: inline-grid; place-items: center; flex: 0 0 auto;
+    width: 25px; height: 25px; border-radius: 7px;
+    color: var(--green); background: var(--green-soft); font-size: 16px;
+}
+.wh-glove-icon { width: 17px; height: 17px; }
 
 .wh-qty { font-weight: 700; font-variant-numeric: tabular-nums; }
 .wh-qty--in  { color: var(--green); }
@@ -242,4 +254,16 @@
 @media (max-width: 991.98px) {
     .wh-head-actions { flex-direction: row; align-items: center; }
     .wh-btn-action { min-width: auto; padding: 6px 12px; font-size: .75rem; }
+}
+.ti-metal-circle-filled::before,
+.ti-metal-square-filled::before {
+    content: "";
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    background: currentColor;
+}
+
+.ti-metal-circle-filled::before {
+    border-radius: 50%;
 }

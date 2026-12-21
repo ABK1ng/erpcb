@@ -1,0 +1,95 @@
+{% load l10n %}
+<section class="vstack gap-2 mb-4" aria-labelledby="equipment-reports-title">
+    <h2 id="equipment-reports-title" class="h5 mb-0">Сводные ведомости</h2>
+    <p class="small text-body-secondary mb-1">Нормативная потребность на одну единицу оборудования · версия {{ version.number }}</p>
+    {% if composition_warnings %}
+    <details class="alert alert-warning mb-1 py-2" data-report-panel="warnings">
+        <summary class="fw-semibold"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Предупреждения о неполном составе</summary>
+        <ul class="list-unstyled mb-0 mt-2">
+            {% for key, label, count in composition_warnings %}
+            <li><button type="button" class="btn btn-link btn-sm p-0 text-start text-warning-emphasis" data-report-url="{% url 'equipment:report_detail' equipment.pk version.pk 'warning' key %}">{{ label }} <span class="fw-semibold">({{ count }})</span></button></li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+    <details class="card" data-report-panel="materials">
+        <summary class="card-body px-3 py-2 fw-semibold">
+            {% include "equipment/_report_label.html" with icon='layers-subtract' title='Потребность в материалах' count=materials|length incomplete=material_incomplete %}
+        </summary>
+        <div class="card-body border-top pt-3" data-report-table>
+            {% if material_incomplete %}<p class="small text-warning-emphasis">В суммах учтён известный расход. Позиции материала без указанной единицы расхода показаны отдельной строкой. Подробности доступны в предупреждениях о составе.</p>{% endif %}
+            {% if materials %}
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <input type="search" class="form-control form-control-sm equipment-part-search" aria-label="Поиск материалов" placeholder="Поиск материалов" data-report-search>
+                <select class="form-select form-select-sm w-auto" aria-label="Сортировка материалов" data-report-sort>
+                    <option value="name">По наименованию</option>
+                    <option value="-name">По наименованию (Я–А)</option>
+                    <option value="-count">По числу позиций</option>
+                    <option value="unit">По единице измерения</option>
+                </select>
+            </div>
+            <div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+                <thead><tr>
+                    <th scope="col">Материал</th><th scope="col">Тип и марка</th><th scope="col">Размеры</th>
+                    <th scope="col">Ед.</th><th scope="col">Позиций деталей</th>
+                    <th scope="col">Известная потребность</th><th scope="col">Полнота расчёта</th>
+                </tr></thead>
+                <tbody>
+                {% for group in materials %}
+                    {% with meta=group.metadata %}
+                    <tr data-report-row data-name="{{ meta.name }}" data-count="{{ group.rows|length|unlocalize }}" data-unit="{{ group.unit }}">
+                        <th scope="row"><button type="button" class="btn btn-link p-0 text-start text-break" data-report-url="{% url 'equipment:report_detail' equipment.pk version.pk 'material' group.key %}">{{ meta.name }}</button>{% if not group.linked %}<span class="d-block small text-warning-emphasis">Без складской привязки</span>{% endif %}</th>
+                        <td>{% firstof meta.type meta.kind '—' %}{% if meta.mark %} · {{ meta.mark }}{% endif %}</td><td>{{ meta.size|default:'—' }}</td>
+                        <td>{{ group.unit_label }}</td><td>{{ group.rows|length }}</td>
+                        <td>{% if group.quantity != None %}{{ group.quantity|floatformat:'-3' }}{% else %}Не определена{% endif %}</td>
+                        <td>{% if group.incomplete %}<span class="badge text-warning-emphasis bg-warning-subtle">Неполный</span>{% else %}Полный{% endif %}</td>
+                    </tr>
+                    {% endwith %}
+                {% endfor %}
+                </tbody>
+            </table></div>
+            <p class="small text-body-secondary mt-2 mb-0" data-report-empty hidden>По вашему запросу материалов не найдено.</p>
+            {% else %}<p class="small text-body-secondary mb-0">Позиций материалов пока нет.</p>{% endif %}
+        </div>
+    </details>
+    <details class="card" data-report-panel="purchases">
+        <summary class="card-body px-3 py-2 fw-semibold">
+            {% include "equipment/_report_label.html" with icon='package' title='Покупные комплектующие' count=purchase_count incomplete=purchase_incomplete %}
+        </summary>
+        <div class="card-body border-top pt-3">
+            {% if linked_purchases %}{% include "equipment/_report_purchases.html" with groups=linked_purchases %}{% endif %}
+            {% if unlinked_purchases %}
+                <h3 class="h6 {% if linked_purchases %}mt-3 {% endif %}text-warning-emphasis">Без складской привязки</h3>
+                {% include "equipment/_report_purchases.html" with groups=unlinked_purchases %}
+            {% endif %}
+            {% if not purchase_count %}<p class="small text-body-secondary mb-0">Покупных комплектующих пока нет.</p>{% endif %}
+        </div>
+    </details>
+    <details class="card" data-report-panel="production">
+        <summary class="card-body px-3 py-2 fw-semibold">
+            {% include "equipment/_report_label.html" with icon='tools' title='Сводка по производственным участкам' count=production|length count_unit='уч.' incomplete=production_incomplete %}
+        </summary>
+        <div class="card-body border-top pt-3">
+            {% if production_incomplete %}<p class="small text-warning-emphasis">У части деталей ещё нет назначенных операций.</p>{% endif %}
+            {% if production %}
+            <div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+                <thead><tr>
+                    <th scope="col">Участок</th><th scope="col">Позиций деталей</th><th scope="col">Всего деталей</th>
+                    <th scope="col">Позиций узлов</th><th scope="col">Всего узлов</th>
+                    <th scope="col">Записей операций</th><th scope="col">Исполнений операций</th>
+                </tr></thead>
+                <tbody>
+                {% for area in production %}
+                    <tr>
+                        <th scope="row"><button type="button" class="btn btn-link p-0 text-start text-break" data-report-url="{% url 'equipment:report_detail' equipment.pk version.pk 'production' area.area_id %}"><i class="ti ti-{{ area.icon }}" aria-hidden="true"></i> {{ area.area_name }}</button></th>
+                        <td>{{ area.parts|length }}</td><td>{{ area.total_parts }}</td>
+                        <td>{{ area.assemblies|length }}</td><td>{{ area.total_assemblies }}</td>
+                        <td>{{ area.operation_count }}</td><td>{{ area.total_operation_executions }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+            {% else %}<p class="small text-body-secondary mb-0">Операции пока не назначены.</p>{% endif %}
+        </div>
+    </details>
+</section>

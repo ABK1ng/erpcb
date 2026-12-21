@@ -1,0 +1,98 @@
+<div hidden>{{ snapshot|json_script:'workspace-snapshot' }}</div>
+<section aria-labelledby="workspace-current" class="mb-3">
+    <h2 id="workspace-current" class="h5">Текущее задание</h2>
+    {% if current %}{% include 'orders/_workspace_task.html' with row=current %}
+    {% else %}<p class="card card-body text-body-secondary mb-0">Сейчас нет активного задания.</p>{% endif %}
+</section>
+
+<section class="card card-body mb-4" aria-labelledby="workspace-time">
+    <h2 id="workspace-time" class="h5">Рабочее время сегодня</h2>
+    <p class="mb-2" data-work-clock="label">{{ snapshot.label }}</p>
+    <p class="small text-warning-emphasis mb-2" data-work-clock-status role="status" hidden>Связь с сервером недоступна. Показано последнее полученное время.</p>
+    <dl class="row row-cols-2 row-cols-md-4 mb-2">
+        <div class="col"><dt>Всего</dt><dd class="font-monospace" data-work-clock="total_time">{{ snapshot.total_time }}</dd></div>
+        <div class="col"><dt>Основное</dt><dd class="font-monospace" data-work-clock="regular">{{ snapshot.times.regular }}</dd></div>
+        <div class="col"><dt>Переработка</dt><dd class="font-monospace" data-work-clock="overtime">{{ snapshot.times.overtime }}</dd></div>
+        <div class="col"><dt>В выходной</dt><dd class="font-monospace" data-work-clock="weekend">{{ snapshot.times.weekend }}</dd></div>
+    </dl>
+    {% if weekend %}<ul class="mb-2">
+        {% for shift in weekend %}<li>Назначенная выходная смена {{ shift.start|time:'H:i' }}–{{ shift.end|time:'H:i' }}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if snapshot.can_start_overtime or overtime %}
+    <div class="d-flex flex-wrap align-items-end gap-2">
+        {% if overtime %}{% url 'orders:workspace_action' 'overtime-extend' as shift_action %}
+        {% else %}{% url 'orders:workspace_action' 'overtime-start' as shift_action %}{% endif %}
+        <form action="{{ shift_action }}" method="post" data-work-form="overtime-time" class="d-flex flex-wrap align-items-end gap-2">
+            {% csrf_token %}
+            {% if overtime %}<input type="hidden" name="shift_id" value="{{ overtime.pk }}">{% endif %}
+            <div><label for="overtime-end" class="form-label mb-1">Планируемое окончание</label>
+                <input id="overtime-end" type="time" name="end" class="form-control form-control-lg" required></div>
+            <button type="submit" class="btn btn-primary btn-lg">{% if overtime %}Продлить переработку{% else %}Начать переработку{% endif %}</button>
+        </form>
+        {% if overtime %}<form action="{% url 'orders:workspace_action' 'overtime-stop' %}" method="post" data-work-form="overtime-stop">
+            {% csrf_token %}<input type="hidden" name="shift_id" value="{{ overtime.pk }}">
+            <button type="submit" class="btn btn-outline-secondary btn-lg">Завершить переработку</button>
+        </form>{% endif %}
+    </div>
+    {% endif %}
+</section>
+
+<section class="mb-4" id="workspace-today">
+    <h2 class="h5">Задания на сегодня</h2>
+    <div class="vstack gap-2">{% for row in today %}{% include 'orders/_workspace_task.html' %}
+        {% empty %}<p class="text-body-secondary mb-0">В очереди на сегодня нет заданий.</p>{% endfor %}</div>
+</section>
+<section class="mb-4" id="workspace-available">
+    <h2 class="h5">Доступные задания</h2>
+    <div class="vstack gap-2">{% for row in available %}{% include 'orders/_workspace_task.html' %}
+        {% empty %}<p class="text-body-secondary mb-0">Нет заданий в личной и общей очередях.</p>{% endfor %}</div>
+</section>
+<section class="mb-4" id="workspace-paused">
+    <h2 class="h5">Приостановленные задания</h2>
+    <div class="vstack gap-2">{% for row in paused %}{% include 'orders/_workspace_task.html' %}
+        {% empty %}<p class="text-body-secondary mb-0">Нет приостановленных заданий.</p>{% endfor %}</div>
+</section>
+<section class="mb-4" id="workspace-completed">
+    <h2 class="h5">Выполненные работы</h2>
+    <div class="vstack gap-2">{% for row in completed %}{% include 'orders/_workspace_task.html' %}
+        {% empty %}<p class="text-body-secondary mb-0">Нет лично завершённых работ.</p>{% endfor %}</div>
+    {% if history %}<details class="card card-body mt-2" data-work-details="history">
+        <summary class="fw-semibold">Мои сдачи и исправления</summary>
+        <div class="list-group list-group-flush mt-2">
+        {% for entry in history %}{% with result=entry.result %}
+        <div class="list-group-item px-0">
+            <div class="fw-semibold text-break">№ {{ entry.order.warehouse_order.number }} · {{ result.item.operation.position.name|default:result.item.description }}</div>
+            <div class="text-body-secondary small">{{ result.reported_at|date:'d.m.Y H:i' }} · Первоначально {{ result.quantity }} · Сейчас {{ entry.quantity }}</div>
+            {% if entry.corrections %}<ul class="small mt-1 mb-2">
+                {% for correction in entry.corrections %}<li>{{ correction.created_at|date:'d.m.Y H:i' }} · {{ correction.previous_quantity }} → {{ correction.quantity }}</li>{% endfor %}
+            </ul>{% endif %}
+            {% if entry.can_correct %}
+            <details class="mt-2" data-work-details="correction-{{ result.pk }}">
+                <summary>Исправить количество</summary>
+                <form class="vstack gap-2 mt-2" action="{% url 'orders:workspace_action' 'correct' %}" method="post" data-work-form="correct-{{ result.pk }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="order_id" value="{{ entry.order.pk }}">
+                    <input type="hidden" name="expected_revision" value="{{ entry.order.revision }}">
+                    <input type="hidden" name="result_id" value="{{ result.pk }}">
+                    <div><label class="form-label mb-1" for="correct-quantity-{{ result.pk }}">Новое количество</label>
+                        <input class="form-control form-control-lg" id="correct-quantity-{{ result.pk }}" name="quantity" type="number" inputmode="numeric" min="0" max="{{ result.item.planned_quantity }}" required></div>
+                    <div><label class="form-label mb-1" for="correct-reason-{{ result.pk }}">Причина исправления</label>
+                        <textarea class="form-control" id="correct-reason-{{ result.pk }}" name="reason" maxlength="1000" rows="2" required></textarea></div>
+                    <button type="submit" class="btn btn-primary btn-lg align-self-start">Сохранить исправление</button>
+                </form>
+            </details>
+            {% else %}<p class="small text-body-secondary mb-0">Состояние заказа не допускает самостоятельное исправление. Обратитесь к руководителю.</p>{% endif %}
+        </div>
+        {% endwith %}{% endfor %}
+        </div>
+    </details>{% endif %}
+</section>
+<section id="workspace-orders">
+    <h2 class="h5">Мои заказы</h2>
+    <div class="list-group">
+        {% for order in orders %}<a href="{% url 'orders:detail' order.pk %}?section=structure" class="list-group-item list-group-item-action py-3">
+            <span class="fw-semibold">№ {{ order.warehouse_order.number }}</span> · {{ order.equipment_name }}
+            <span class="d-block small text-body-secondary">{{ order.get_status_display }}</span>
+        </a>{% empty %}<p class="text-body-secondary mb-0">У вас пока нет заказов.</p>{% endfor %}
+    </div>
+</section>

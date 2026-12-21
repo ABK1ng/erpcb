@@ -1,0 +1,17 @@
+{% load orders_dashboard %}
+<section class="card card-body h-100" id="dashboard-labor" tabindex="-1">
+    <h2 class="h5">{{ labor_title|default:'Детализация трудозатрат' }}</h2>
+    {% if page.object_list %}
+    <p class="small mb-2">Всего за период {{ total|labor_time }}. В строке указано прямое время узла.</p>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Сотрудник</th><th>Участок</th><th>Заказ</th><th>Узел</th><th>Работы</th><th>Вид времени</th><th>Трудозатраты</th></tr></thead>
+        <tbody>{% for row in page %}
+        <tr><td>{{ row.employee }}</td><td>{{ row.area }}</td><td>{{ row.number }}</td>
+            <td>{% if row.url %}<a href="{{ row.url }}">{{ row.node }}</a>{% else %}{{ row.node }}{% endif %}</td>
+            <td>{{ row.rework|yesno:"Доработка,Основные" }}</td><td>{{ row.kind }}</td>
+            <td class="text-nowrap">{% if row.approximate %}<span title="Включает приблизительное время">≈</span> {% endif %}{{ row.seconds|labor_time }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_dashboard_pages.html" with param="labor_page" anchor="dashboard-labor" %}
+    {% else %}<p class="small text-body-secondary mb-0">Нет учтённого времени за период.</p>{% endif %}
+</section>

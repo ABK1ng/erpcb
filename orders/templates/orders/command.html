@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ form_title }} — APS ERP{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'orders:catalog' %}">Заказы</a></li>{% endblock %}
+{% block page_header %}<h1 class="h3 fw-bold mb-3">{{ form_title }}</h1>{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-7"><div class="card card-body">{% include "orders/_command.html" %}</div></div></div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

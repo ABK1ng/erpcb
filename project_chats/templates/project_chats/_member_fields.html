@@ -1,0 +1,9 @@
+<fieldset>
+    <legend>{{ legend }}</legend>
+    {{ field.errors }}
+    {% if field.field.queryset.exists %}
+        <div class="chat-member-options">{{ field }}</div>
+    {% else %}
+        <p class="text-body-secondary mb-0">Нет пользователей для добавления.</p>
+    {% endif %}
+</fieldset>

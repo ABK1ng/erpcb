@@ -1,0 +1,19 @@
+<form method="post" action="{{ request.path }}" data-order-form data-title="{{ form_title }}">
+    {% csrf_token %}
+    {% if action == 'release' %}<p>Разрешить производство заказа № {{ order.warehouse_order.number }}?</p>{% endif %}
+    {% if action == 'convert_to_stock' %}<p>Перевести заказ № {{ order.warehouse_order.number }} на изготовление для склада? Заказчик будет снят с заказа и сохранится в истории.</p>{% endif %}
+    {% if form.errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}Проверьте данные перед повторной отправкой.</div>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    {% for field in form.visible_fields %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+        {{ field }}{{ field.errors }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% if form.version_map is not None %}{{ form.version_map|json_script:'order-approved-versions' }}{% endif %}
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+        <a class="btn btn-outline-secondary" href="{% if return_url %}{{ return_url }}{% elif order %}{% url 'orders:detail' order.pk %}{% else %}{% url 'orders:catalog' %}{% endif %}" data-order-cancel>Отмена</a>
+    </div>
+    <div class="small mt-2" data-order-form-feedback role="status" hidden></div>
+</form>

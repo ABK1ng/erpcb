@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static orders_nav %}
+{% block title %}Производственные заказы — APS ERP{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'equipment/catalog.css' %}">{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Заказы</li>{% endblock %}
+{% block page_header %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 fw-bold mb-0">Производственные заказы</h1>
+    <div class="d-flex flex-wrap gap-2">
+        {% orders_management_visible 'inspection' as show_inspection %}
+        {% orders_management_visible 'manage_area_positions' as show_area_settings %}
+        {% orders_management_visible 'manage_checklist' as show_checklist_settings %}
+        {% if show_inspection %}<a class="btn btn-outline-secondary" href="{% url 'orders:inspection_queue' %}">
+            <i class="ti ti-clipboard-check" aria-hidden="true"></i> Очередь ОТК
+        </a>{% endif %}
+        {% if show_area_settings %}<a class="btn btn-outline-secondary" href="{% url 'orders:configuration' 'areas' %}">
+            <i class="ti ti-users-group" aria-hidden="true"></i> Должности по участкам
+        </a>{% endif %}
+        {% if show_checklist_settings %}<a class="btn btn-outline-secondary" href="{% url 'orders:configuration' 'checklist' %}">
+            <i class="ti ti-list-check" aria-hidden="true"></i> Лист проверки ОТК
+        </a>{% endif %}
+        {% if can_create %}<a class="btn btn-primary" href="{% url 'orders:create' %}" data-order-command>
+            <i class="ti ti-plus" aria-hidden="true"></i> Создать заказ
+        </a>{% endif %}
+    </div>
+</header>
+{% endblock %}
+{% block content %}
+{% include "orders/_feedback.html" %}
+<div id="order-catalog" data-show-created-link="true" aria-live="polite">{% include "orders/_catalog_content.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

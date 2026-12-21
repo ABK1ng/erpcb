@@ -1,0 +1,16 @@
+<div class="table-responsive border rounded"><table class="table table-sm align-middle mb-0 equipment-positions">
+    <thead><tr>
+        <th scope="col">Наименование</th><th scope="col">Обозначение или артикул</th><th scope="col">Ед.</th>
+        <th scope="col">Позиций</th><th scope="col">Итоговая потребность</th><th scope="col">Складская привязка</th>
+    </tr></thead>
+    <tbody>
+    {% for group in groups %}
+        <tr>
+            <th scope="row"><button type="button" class="btn btn-link p-0 text-start text-break" data-report-url="{% url 'equipment:report_detail' equipment.pk version.pk 'purchase' group.key %}">{{ group.metadata.name }}</button></th>
+            <td>{{ group.references|join:", "|default:'—' }}</td><td>{{ group.unit_label }}</td>
+            <td>{{ group.rows|length }}</td><td>{{ group.quantity|floatformat:'-3' }}</td>
+            <td>{% if group.linked %}Привязано{% else %}<span class="badge text-warning-emphasis bg-warning-subtle">Требуется сопоставление</span>{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table></div>

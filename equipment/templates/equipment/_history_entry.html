@@ -1,0 +1,27 @@
+<dl class="row mb-2">
+    <dt class="col-sm-4">Дата и время</dt><dd class="col-sm-8"><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'d.m.Y H:i:s' }}</time></dd>
+    <dt class="col-sm-4">Сотрудник</dt><dd class="col-sm-8">{{ entry.actor_full_name }}</dd>
+    <dt class="col-sm-4">Должность на момент действия</dt><dd class="col-sm-8">{{ entry.actor_position|default:'—' }}</dd>
+    <dt class="col-sm-4">Версия</dt><dd class="col-sm-8">{{ entry.display_version_number|default:'—' }}</dd>
+    <dt class="col-sm-4">Действие</dt><dd class="col-sm-8">{{ action_label }}</dd>
+    <dt class="col-sm-4">{{ object_label }}</dt><dd class="col-sm-8 text-break">{{ entry.object_name }}</dd>
+    {% if entry.comment %}
+    <dt class="col-sm-4">{% if entry.action == 'return' %}Причина возврата{% else %}Комментарий{% endif %}</dt>
+    <dd class="col-sm-8 text-break">{{ entry.comment|linebreaksbr }}</dd>
+    {% endif %}
+</dl>
+{% if changes %}
+<div class="table-responsive">
+    <table class="table table-sm">
+        <thead><tr><th scope="col">Поле</th><th scope="col">Предыдущее значение</th><th scope="col">Новое значение</th></tr></thead>
+        <tbody>
+        {% for label, old, new in changes %}
+        <tr><th class="fw-semibold" scope="row">{{ label }}</th><td class="text-break">{{ old|linebreaksbr }}</td><td class="text-break">{{ new|linebreaksbr }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% if comparison %}
+{% include "equipment/_composition_comparison.html" %}
+{% endif %}

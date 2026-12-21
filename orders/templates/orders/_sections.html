@@ -1,0 +1,6 @@
+<nav class="nav nav-tabs flex-wrap mb-3" aria-label="Разделы заказа">
+    {% for key, label in tabs %}
+    <a class="nav-link{% if section == key %} active{% endif %}" href="?section={{ key }}" data-order-link{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>
+{% with template="orders/sections/"|add:section|add:".html" %}{% include template %}{% endwith %}

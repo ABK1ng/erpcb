@@ -1,0 +1,56 @@
+<nav aria-label="Путь по составу"><ol class="breadcrumb flex-wrap">
+    <li class="breadcrumb-item{% if not node %} active{% endif %}">{% if node %}<a href="?section=structure" data-order-link>Технический состав</a>{% else %}Технический состав{% endif %}</li>
+    {% for ancestor in ancestors %}<li class="breadcrumb-item"><a href="?section=structure&amp;position={{ ancestor.pk }}" data-order-link>{{ ancestor.name }}</a></li>{% endfor %}
+    {% if node %}<li class="breadcrumb-item active" aria-current="page">{{ node.name }}</li>{% endif %}
+</ol></nav>
+{% if node %}
+<section class="card card-body mb-3">
+    <h2 class="h5 mb-1">{{ node.name }}</h2>
+    <p class="small text-body-secondary mb-2">{{ node.get_kind_display }} · {{ node.drawing_number|default:'Без обозначения' }} · На заказ {{ node.effective_quantity|floatformat:'-3' }} {{ node.unit }}</p>
+    {% if node.technical_data.description %}<p>{{ node.technical_data.description|linebreaksbr }}</p>{% endif %}
+    {% if node.technical_data.notes %}<p>{{ node.technical_data.notes|linebreaksbr }}</p>{% endif %}
+    {% if node.requirement %}
+    <p class="mb-1">{% if node.technical_data.material_metadata.name %}<strong>Материал</strong> {{ node.technical_data.material_metadata.name }} · {% endif %}<strong>Норма на заказ</strong> {{ node.requirement.quantity|floatformat:'-3'|default:'Неизвестна' }} {{ node.requirement.unit }}</p>
+    {% if node.requirement.blank_length_mm %}<p class="mb-1"><strong>Длина заготовки</strong> {{ node.requirement.blank_length_mm|floatformat:'-3' }} мм</p>{% endif %}
+    {% endif %}
+    {% if node_state %}
+    {% if node_state.assembly %}<p class="mb-1"><strong>Состояние</strong> {{ node_state.assembly }} · подтверждено {{ node_state.data.confirmed_assemblies }} из {{ node.effective_quantity|floatformat:'0' }}</p>{% endif %}
+    {% if node_state.data.planned_operations %}<p class="mb-1"><strong>Основные операции по ветви</strong> {{ node_state.data.completed_operations }} из {{ node_state.data.planned_operations }} · {{ node_state.data.operation_percent }} %</p>{% endif %}
+    {% if node.kind == 'part' %}<p class="mb-1"><strong>Изготовление</strong> {{ node_state.data.confirmed_parts }} подтверждено из {{ node_state.data.planned_parts }}{% if node_state.data.manufactured_parts is None %} · точный выпуск неизвестен{% endif %}</p>{% endif %}
+    <p class="mb-1"><strong>Комплектация</strong> {{ node_state.components }}</p>
+    {% if node_state.issues %}<ul class="small text-body-secondary mb-0">{% for issue in node_state.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+</section>
+{% if node.kind != 'component' %}<section class="card card-body mb-3">
+    <h2 class="h5">Операции позиции</h2>
+    {% if operations %}<div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Участок</th><th>Работа</th><th>План</th>{% if readiness %}<th>Выполнено</th><th>Сторонняя обработка</th>{% endif %}</tr></thead>
+        <tbody>{% for operation, state, external in operations %}<tr><td>{{ operation.area_name }}</td><td>{{ operation.description|default:'—' }}</td><td>{{ operation.planned_quantity }}</td>
+            {% if readiness %}<td>{{ state.displayed_completed|default_if_none:'Неизвестно' }}</td><td>{{ external|default:'—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="text-body-secondary mb-0">Операций у этой позиции нет.</p>{% endif %}
+</section>{% endif %}
+{% endif %}
+{% if assemblies %}<section class="mb-3">
+    <h2 class="h5">{% if node %}Подузлы{% else %}Сборочные узлы{% endif %}</h2>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-2">
+        {% for row in assemblies %}<div class="col"><div class="card h-100"><div class="card-body">
+            <h3 class="h6"><i class="ti ti-assembly text-success" aria-hidden="true"></i> <a class="stretched-link" href="?section=structure&amp;position={{ row.position.pk }}" data-order-link>{{ row.position.name }}</a></h3>
+            <div class="small text-body-secondary text-break">{{ row.position.drawing_number|default:'Без обозначения' }} · {{ row.position.effective_quantity|floatformat:'0' }} шт</div>
+            <div class="small">Деталей по плану {{ row.parts }}</div>
+            {% if row.branch %}<div class="small mt-2">{{ row.branch.assembly }}{% if row.branch.data.operation_percent is not None %} · операции {{ row.branch.data.operation_percent }} %{% endif %}</div>
+            <div class="small"><strong>Комплектация</strong> {{ row.branch.components }}</div>
+            {% if row.branch.data.open_reworks %}<span class="badge bg-warning-subtle text-warning-emphasis">Доработки {{ row.branch.data.open_reworks }}</span>{% endif %}
+            {% if 'operations_incomplete' in row.branch.data.reasons %}<span class="badge bg-info-subtle text-info-emphasis">Есть незавершённые операции</span>{% endif %}{% endif %}
+        </div></div></div>{% endfor %}
+    </div>
+</section>{% endif %}
+{% if entries %}<section class="card card-body">
+    <h2 class="h5">Детали и комплектующие</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Позиция</th><th>Обозначение</th><th>Тип</th><th>На заказ</th>{% if readiness %}<th>Состояние</th>{% endif %}</tr></thead>
+        <tbody>{% for row in entries %}<tr><td><a href="?section=structure&amp;position={{ row.position.pk }}" data-order-link>{{ row.position.name }}</a></td>
+            <td>{{ row.position.drawing_number|default:'—' }}</td><td>{{ row.position.get_kind_display }}</td><td>{{ row.position.effective_quantity|floatformat:'-3' }} {{ row.position.unit }}</td>
+            {% if readiness %}<td>{% if row.position.kind == 'part' %}Подтверждено {{ row.branch.data.confirmed_parts }} из {{ row.branch.data.planned_parts }}{% else %}{{ row.branch.components }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>
+</section>{% endif %}
+{% if not node and not assemblies and not entries %}<p class="card card-body text-body-secondary">Технический состав отсутствует.</p>{% endif %}

@@ -1,0 +1,4 @@
+{% load l10n %}
+<input type="hidden" name="order_id" value="{{ task.order_id|unlocalize }}">
+<input type="hidden" name="expected_revision" value="{{ task.order.revision|unlocalize }}">
+<input type="hidden" name="task_id" value="{{ task.pk|unlocalize }}">

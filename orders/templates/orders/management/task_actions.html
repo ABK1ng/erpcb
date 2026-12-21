@@ -1,0 +1,19 @@
+{% if 'manage_tasks' in rights or 'authorize_tasks' in rights %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    {% if 'manage_tasks' in rights %}
+    <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'assign' %}" data-order-command data-order-use-selection>Назначить исполнителей</a>
+    {% if section != 'rework' %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:manage' order.pk 'queue' %}" data-order-command data-order-use-selection>Открыть общую очередь</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:manage' order.pk 'restrict' %}" data-order-command data-order-use-selection>Ограничить исполнителями</a>
+    {% endif %}
+    {% if 'authorize_tasks' in rights and work_released %}
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'orders:manage' order.pk 'authorize' %}" data-order-command data-order-use-selection>Изменить разрешение</a>
+    {% endif %}
+    {% if section == 'rework' and 'rework' in rights %}
+    <a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'rework' %}" data-order-command>Создать доработку</a>
+    {% if 'correct_time' in rights %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'orders:manage' order.pk 'rework-time' %}" data-order-command>Зарегистрировать время</a>{% endif %}
+    {% endif %}
+</div>
+<label class="form-check mb-2">
+    <input type="checkbox" class="form-check-input" data-order-select-all> <span class="form-check-label">Выбрать все доступные на странице</span>
+</label>
+{% endif %}

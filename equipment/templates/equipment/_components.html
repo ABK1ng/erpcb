@@ -1,0 +1,21 @@
+{% if components %}
+<div class="table-responsive border rounded">
+    <table class="table table-sm align-middle mb-0 equipment-positions">
+        <thead><tr>
+            <th scope="col">Наименование</th><th scope="col">Количество</th><th scope="col">Единица</th>
+            <th scope="col">Складская привязка</th><th scope="col">Примечание</th>
+            {% if can_edit_structure %}<th scope="col" class="text-end">Действия</th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% for item in components %}
+            <tr>
+                <td class="fw-semibold text-break">{{ item }}</td><td>{{ item.quantity|floatformat:'-3' }}</td><td>{{ item.get_unit_display|default:'—' }}</td>
+                <td>{% if item.goods_nomenclature_id %}№ {{ item.goods_nomenclature_id }}{% else %}<span class="badge text-warning-emphasis bg-warning-subtle">Требуется сопоставление</span>{% endif %}</td>
+                <td class="text-break">{{ item.notes|default:'—' }}</td>
+                {% include "equipment/_position_actions.html" with kind='component' %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}<p class="text-body-secondary small mb-0">Комплектующих пока нет.</p>{% endif %}

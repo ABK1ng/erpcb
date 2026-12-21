@@ -1,0 +1,4 @@
+<div class="{% if field.name == 'query' %}col-sm-6 col-xl-3{% else %}col-6 col-xl-3{% endif %}">
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+</div>

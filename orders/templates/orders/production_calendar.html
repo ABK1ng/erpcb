@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Календарь производства — APS ERP{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'orders/calendar.css' %}">{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'orders:catalog' %}">Заказы</a></li>
+<li class="breadcrumb-item active" aria-current="page">Календарь производства</li>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Календарь производства</h1>
+{% include "orders/_feedback.html" %}
+<div id="production-calendar">{% include "orders/_calendar.html" %}</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/orders.js' %}" defer></script>{% endblock %}

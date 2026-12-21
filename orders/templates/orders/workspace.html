@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Моя работа — APS ERP{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Моя работа</li>{% endblock %}
+{% block page_header %}
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 fw-bold mb-0">Моя работа</h1>
+    <button type="button" class="btn btn-outline-secondary" id="workspace-refresh" hidden>
+        <i class="ti ti-refresh" aria-hidden="true"></i> Обновить
+    </button>
+</header>
+{% endblock %}
+{% block content %}
+<div id="workspace-feedback" role="status" hidden></div>
+<div id="workspace-content" data-time-url="{% url 'orders:workspace_time' %}">
+    {% include 'orders/_workspace.html' %}
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'orders/workspace.js' %}" defer></script>{% endblock %}

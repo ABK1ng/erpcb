@@ -1,0 +1,36 @@
+{% if filters.errors %}
+<div class="alert alert-warning" role="alert">
+    {{ filters.non_field_errors }}
+    {% for field in filters %}{% if field.errors %}<strong>{{ field.label }}</strong>{{ field.errors }}{% endif %}{% endfor %}
+</div>
+{% elif rows %}
+<p class="small text-body-secondary">Записей в журнале: {{ page.paginator.count }}</p>
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th scope="col">Дата и время</th><th scope="col">Сотрудник и должность</th><th scope="col">Версия</th><th scope="col">Действие</th><th scope="col">Объект</th><th scope="col"><span class="visually-hidden">Подробности</span></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        <tr>
+            <td><time datetime="{{ row.entry.created_at|date:'c' }}">{{ row.entry.created_at|date:'d.m.Y H:i:s' }}</time></td>
+            <td>{{ row.entry.actor_full_name }}<div class="small text-body-secondary">{{ row.entry.actor_position|default:'—' }}</div></td>
+            <td>{{ row.entry.display_version_number|default:'—' }}</td>
+            <td>{{ row.action_label }}</td>
+            <td class="text-break">{{ row.entry.object_name }}<div class="small text-body-secondary">{{ row.object_label }}</div></td>
+            <td><a class="btn btn-sm btn-outline-secondary" data-history-entry href="{% url 'equipment:history_entry' equipment.pk row.entry.pk %}">Подробности<span class="visually-hidden"> · {{ row.action_label }} · {{ row.entry.object_name }}</span></a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if page.has_other_pages %}
+<nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" aria-label="Страницы истории" data-filter-pagination>
+    <span class="small text-body-secondary">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+        {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}
+        {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="{% querystring page=page.next_page_number %}">Далее</a>{% endif %}
+    </div>
+</nav>
+{% endif %}
+{% else %}
+<p class="text-body-secondary mb-0">Записей по выбранным условиям нет.</p>
+{% endif %}

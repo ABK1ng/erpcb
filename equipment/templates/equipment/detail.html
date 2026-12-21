@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ version.equipment_name_snapshot|default:equipment.name }} — APS ERP{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'equipment/catalog.css' %}">
+<link rel="stylesheet" href="{% static 'equipment/detail.css' %}">
+<link rel="stylesheet" href="{% static 'css/icon-picker.css' %}?v=2">
+{% endblock %}
+{% block breadcrumb_items %}
+<li class="breadcrumb-item"><a href="{% url 'equipment:catalog' %}">Шаблоны оборудования</a></li>
+<li class="breadcrumb-item active text-break" aria-current="page" data-equipment-breadcrumb>{{ version.equipment_name_snapshot|default:equipment.name }}</li>
+{% endblock %}
+
+{% block content %}
+<div id="equipment-detail" data-structure-url="{% url 'equipment:structure' equipment.pk version.pk %}"
+     data-nomenclature-url="{% url 'equipment:nomenclature' equipment.pk version.pk %}">
+    <p class="alert alert-success" role="status" data-version-feedback hidden></p>
+    <p id="equipment-detail-feedback" class="alert alert-danger" role="alert" hidden></p>
+    <div id="equipment-overview">{% include "equipment/_overview.html" %}</div>
+
+    <div class="modal fade" id="equipment-report-modal" tabindex="-1" aria-labelledby="equipment-report-title">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down equipment-workspace-dialog">
+            <div class="modal-content">
+                <div class="modal-header gap-2">
+                    <h2 class="modal-title h5 me-auto text-break" id="equipment-report-title">Расшифровка</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body" data-report-content></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="equipment-workspace" tabindex="-1" aria-labelledby="equipment-workspace-title">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down equipment-workspace-dialog">
+            <div class="modal-content">
+                <div class="modal-header gap-2">
+                    <h2 class="modal-title h5 me-auto text-break" id="equipment-workspace-title">Сборочный узел</h2>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-workspace-refresh title="Обновить состав" aria-label="Обновить состав"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-block" data-workspace-fullscreen aria-pressed="false" title="На весь экран" aria-label="На весь экран"><i class="ti ti-maximize" aria-hidden="true"></i></button>
+                    <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body" data-workspace-body>
+                    <p class="alert alert-danger" role="alert" data-workspace-error hidden></p>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" data-version-retry hidden>Обновить подтверждение</button>
+                    <div data-unit-content></div>
+                    <div data-editor-content hidden></div>
+                </div>
+                <div class="modal-footer" data-workspace-footer hidden>
+                    <button type="button" class="btn btn-outline-secondary" data-editor-cancel>Отмена</button>
+                    <button type="submit" class="btn btn-primary" form="equipment-editor-form" data-editor-submit>Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="equipment-photo-modal" tabindex="-1" aria-labelledby="equipment-photo-title">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="equipment-photo-title">Фотография оборудования</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body text-center"><img class="equipment-photo-full" alt=""></div>
+            </div>
+        </div>
+    </div>
+
+    {% if icon_form %}{% include "equipment/_icon_modal.html" %}{% endif %}
+    <div data-designer-modal>{% include "equipment/_designer_modal.html" %}</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/icon-picker.js' %}?v=2" defer></script>
+<script src="{% static 'equipment/modals.js' %}?v=611" defer></script>
+<script src="{% static 'equipment/category-input.js' %}" defer></script>
+<script src="{% static 'equipment/photo-input.js' %}" defer></script>
+<script src="{% static 'equipment/detail.js' %}" defer></script>
+<script src="{% static 'equipment/reports.js' %}" defer></script>
+{% endblock %}

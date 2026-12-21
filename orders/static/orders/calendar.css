@@ -1,0 +1,66 @@
+.production-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+@media (max-width: 1199.98px) {
+    .production-calendar-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    }
+
+    .production-calendar-blank {
+        display: none;
+    }
+}
+
+.production-gantt {
+    width: max(100%, calc(18rem + var(--gantt-days) * 1.8rem));
+}
+
+.production-gantt-row {
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+}
+
+summary.production-gantt-row {
+    cursor: pointer;
+    list-style: none;
+}
+
+.production-gantt-toggle {
+    display: inline-block;
+}
+
+details[open] > summary .production-gantt-toggle {
+    transform: rotate(90deg);
+}
+
+.production-gantt-children .production-gantt-label {
+    border-inline-start: .45rem solid var(--bs-border-color);
+}
+
+.production-gantt-track {
+    position: relative;
+    background-image: linear-gradient(to right, var(--bs-border-color) 1px, transparent 1px);
+    background-size: calc(100% / var(--gantt-days)) 100%;
+    min-height: 2.75rem;
+}
+
+.production-gantt-current .production-gantt-track::after {
+    position: absolute;
+    inset-block: 0;
+    left: var(--gantt-today);
+    width: 2px;
+    background-color: var(--bs-danger);
+    pointer-events: none;
+    content: "";
+}
+
+.production-gantt-bar {
+    position: absolute;
+    left: var(--bar-left);
+    width: var(--bar-width);
+    top: calc(.35rem + var(--bar-lane) * .55rem);
+    height: .4rem;
+    border-radius: .2rem;
+}

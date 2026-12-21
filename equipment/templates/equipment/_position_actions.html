@@ -1,0 +1,6 @@
+{% if can_edit_structure %}
+<td class="text-end text-nowrap">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-url="{% url 'equipment:position_editor' equipment.pk version.pk kind item.pk 'edit' %}" title="Редактировать{% if kind != 'operation' %} или переместить{% endif %}" aria-label="Редактировать{% if kind != 'operation' %} или переместить{% endif %}"><i class="ti ti-edit" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-editor-url="{% url 'equipment:position_editor' equipment.pk version.pk kind item.pk 'delete' %}" title="Удалить" aria-label="Удалить"><i class="ti ti-trash" aria-hidden="true"></i></button>
+</td>
+{% endif %}

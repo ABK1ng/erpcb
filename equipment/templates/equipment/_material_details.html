@@ -1,0 +1,18 @@
+{% if material.raw %}
+<details class="small text-body-secondary">
+    <summary>Исходные сведения</summary>
+    <dl class="mb-1">
+        <dt>Материал из Excel</dt><dd class="text-break">{{ material.raw }}</dd>
+        {% if material.kind %}<dt>Вид материала</dt><dd>{{ material.kind|capfirst }}</dd>{% endif %}
+        {% if material.material_type %}<dt>Тип материала</dt><dd>{{ material.material_type|capfirst }}</dd>{% endif %}
+        {% if material.mark %}<dt>Исходная марка</dt><dd>{{ material.mark }}</dd>{% endif %}
+        {% if material.warehouse_mark %}<dt>Складская марка</dt><dd>{{ material.warehouse_mark }}</dd>{% endif %}
+        {% if material.standards %}<dt>Стандарты из Excel</dt><dd>{{ material.standards|join:", " }}</dd>{% endif %}
+        {% if material.technical_designation %}<dt>Обозначение</dt><dd>{{ material.technical_designation }}</dd>{% endif %}
+        {% if material.link_name %}<dt>Складская привязка</dt><dd>{{ material.link_name }}</dd>{% endif %}
+    </dl>
+    {% if can_manage_grade_matches and material.mark and not material.warehouse_mark %}
+        <a href="{% url 'warehouse:grade_matches' %}">Настроить соответствие марки</a>
+    {% endif %}
+</details>
+{% endif %}

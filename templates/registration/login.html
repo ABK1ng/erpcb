@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Вход в ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/login.css' %}?v=3">
+{% endblock %}
+
+{% block body_attributes %} class="login-page"{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block topbar %}
+<nav class="login-actions" aria-label="Действия на странице входа">
+    <button class="btn-icon" id="themeToggle" type="button" title="Сменить тему" aria-label="Сменить тему">
+        <i class="ti ti-moon" id="themeToggleIcon" aria-hidden="true"></i>
+    </button>
+    <a class="btn btn-outline-secondary rounded-pill" href="{% url 'dashboard' %}">На главную</a>
+</nav>
+{% endblock %}
+
+{% block content %}
+<section class="login-card" aria-labelledby="login-title">
+    <h1 id="login-title">Вход в ERP</h1>
+    <form method="post" class="login-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="login-errors" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form.visible_fields %}
+        <div class="login-field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.errors %}<div class="login-errors">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-primary login-submit" type="submit">Войти</button>
+    </form>
+</section>
+{% endblock %}

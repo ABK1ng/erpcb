@@ -1,0 +1,61 @@
+.equipment-cover {
+    align-items: center;
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 5rem;
+    justify-content: center;
+    width: 5rem;
+}
+
+.equipment-cover img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+}
+
+.equipment-heading { min-width: 0; }
+.equipment-photo-full { max-height: 76dvh; max-width: 100%; object-fit: contain; }
+.equipment-assembly-card:hover,
+.equipment-assembly-card:focus-visible { border-color: var(--bs-success); background: var(--bs-tertiary-bg); }
+.equipment-positions th, .equipment-positions td { padding: .5rem .65rem; }
+.equipment-positions thead { --bs-table-bg: var(--bs-tertiary-bg); }
+.equipment-part-search { max-width: 24rem; }
+.equipment-material-results { max-height: 14rem; overflow: auto; }
+.equipment-unit-toolbar { position: sticky; top: -1rem; z-index: 1; padding-top: .5rem; }
+#equipment-detail .nav-link { color: var(--bs-success-text-emphasis); }
+#equipment-detail .nav-link.active { color: var(--bs-body-color); }
+#equipment-detail .btn-outline-success {
+    --bs-btn-color: var(--bs-success-text-emphasis);
+    --bs-btn-border-color: var(--bs-success-border-subtle);
+}
+#equipment-workspace [hidden] { display: none !important; }
+[data-report-table] [hidden] { display: none !important; }
+[data-report-panel] > summary { cursor: pointer; }
+[data-report-panel].card > summary { display: flex; align-items: baseline; gap: .5rem; }
+[data-report-panel].card > summary::-webkit-details-marker { display: none; }
+[data-report-panel].card > summary::before {
+    content: "";
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    flex: 0 0 .45rem;
+    height: .45rem;
+    transform: rotate(-45deg);
+}
+[data-report-panel].card[open] > summary::before { transform: translateY(-.1rem) rotate(45deg); }
+[data-report-panel] th .btn-link {
+    --bs-btn-color: var(--bs-success-text-emphasis);
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-active-color: var(--bs-emphasis-color);
+}
+[data-report-panel] th, #equipment-report-modal th { min-width: 6rem; }
+[data-report-panel] th:first-child, #equipment-report-modal th:first-child { min-width: 10rem; }
+
+@media (max-width: 767.98px) {
+    .equipment-unit-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .equipment-unit-tabs .nav-link { text-align: start; white-space: normal !important; padding: .4rem .55rem; }
+}
+
+@media (min-width: 576px) {
+    .equipment-workspace-dialog:not(.modal-fullscreen) { max-width: 85vw; }
+    .equipment-workspace-dialog.equipment-compact:not(.modal-fullscreen) { max-width: min(85vw, 46rem); }
+}

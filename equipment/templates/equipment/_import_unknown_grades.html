@@ -1,0 +1,25 @@
+<div data-unknown-grades>
+    <p class="alert alert-success mb-3" role="status" tabindex="-1" data-grade-feedback hidden></p>
+    <section class="card card-body mb-3" aria-labelledby="import-unknown-grades-title" data-grade-panel hidden>
+        <h3 class="h6 mb-2" id="import-unknown-grades-title">Неизвестные марки материалов</h3>
+        <ul class="list-group list-group-flush mb-2" data-grade-list></ul>
+        {% if grade_match_form %}
+        <form class="border-top pt-3" data-grade-form hidden>
+            <input type="hidden" name="source_key">
+            <p class="fw-semibold mb-1" data-grade-source></p>
+            <p class="small text-body-secondary mb-2" data-grade-scope></p>
+            <div class="mb-2">
+                <label class="form-label" for="{{ grade_match_form.target_mark.id_for_label }}">{{ grade_match_form.target_mark.label }}</label>
+                {{ grade_match_form.target_mark }}
+            </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" id="import-grade-confirmed" type="checkbox" name="confirmed" value="true" required>
+                <label class="form-check-label" for="import-grade-confirmed">Подтверждаю соответствие исходной и складской марок</label>
+            </div>
+            <button type="submit" class="btn btn-success">Сохранить соответствие</button>
+            <p class="text-danger small mt-2 mb-0" role="alert" data-grade-error hidden></p>
+        </form>
+        <a class="small align-self-start mt-2" href="{% url 'warehouse:grade_matches' %}" target="_blank" rel="noopener">Справочник соответствий марок</a>
+        {% endif %}
+    </section>
+</div>

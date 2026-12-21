@@ -1,0 +1,65 @@
+<section class="card card-body mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <h2 class="h5">Трудозатраты сотрудников</h2>
+        {% if 'manage_tasks' in rights %}<a class="btn btn-sm btn-primary" href="{% url 'orders:manage' order.pk 'weekend' %}" data-order-command>Назначить выходную смену</a>{% endif %}
+    </div>
+    {% include "orders/management/filters.html" %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Сотрудник</th><th>Задание</th><th>Основное</th><th>Переработка</th><th>Выходной</th></tr></thead>
+        <tbody>{% for assignment, times in summaries %}<tr>
+            <td>{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}</td>
+            <td>№ {{ assignment.task_id }} · {{ assignment.task.area.name }} · {{ assignment.task.assembly.name|default:'Оборудование' }}</td>
+            {% for label, value in times %}<td>{{ value }}</td>{% endfor %}
+        </tr>{% empty %}<tr><td colspan="5">Трудозатрат нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if summary_page.has_other_pages %}
+    <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Страницы трудозатрат">
+        {% if summary_page.has_previous %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring summary_page=summary_page.previous_page_number %}">Назад</a>{% endif %}
+        <span class="small">{{ summary_page.number }} из {{ summary_page.paginator.num_pages }}</span>
+        {% if summary_page.has_next %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring summary_page=summary_page.next_page_number %}">Далее</a>{% endif %}
+    </nav>{% endif %}
+    <h3 class="h6 mt-3">Текущие активные задания</h3>
+    <ul class="mb-0">{% for interval in active %}
+        <li>{{ interval.user.get_full_name|default:interval.user.username }} · № {{ interval.assignment.task_id }} · {{ interval.assignment.task.area.name }} · с {{ interval.start|date:'d.m.Y H:i' }}</li>
+    {% empty %}<li>Активных заданий нет.</li>{% endfor %}</ul>
+</section>
+<section class="card card-body mb-3">
+    <h2 class="h5">Рабочие интервалы</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Сотрудник</th><th>Задание</th><th>Интервал</th><th>Время</th><th>Корректировки</th></tr></thead>
+        <tbody>{% for interval in page %}<tr>
+            <td>{{ interval.user.get_full_name|default:interval.user.username }}</td><td>№ {{ interval.assignment.task_id }} · {{ interval.assignment.task.area.name }}</td>
+            <td>{{ interval.start|date:'d.m.Y H:i' }} — {{ interval.end|date:'d.m.Y H:i'|default:'Открыт' }}</td>
+            <td>{{ interval.get_kind_display }}{% if interval.approximate %} · приблизительное{% elif interval.manual %} · введено вручную{% endif %}</td>
+            <td>{% if interval.end and 'correct_time' in rights %}
+                <a href="{% url 'orders:manage' order.pk 'time-correct' %}?interval_id={{ interval.pk }}&amp;start={{ interval.start|date:'Y-m-d\TH:i' }}&amp;end={{ interval.end|date:'Y-m-d\TH:i' }}{% if interval.approximate %}&amp;approximate=1{% endif %}" data-order-command>Скорректировать</a>
+                {% endif %}
+                {% if interval.corrections.all %}<details><summary>История</summary><ul class="mb-0 small">
+                    {% for correction in interval.corrections.all %}<li>
+                        {{ correction.created_at|date:'d.m.Y H:i' }} · {{ correction.author.get_full_name|default:correction.author.username }} · {{ correction.reason }}
+                        <div>{% if correction.previous_end %}{{ correction.previous_start|date:'d.m.Y H:i' }}–{{ correction.previous_end|date:'H:i' }} → {% endif %}
+                        {{ correction.start|date:'d.m.Y H:i' }}–{{ correction.end|date:'H:i' }}{% if correction.approximate %} · приблизительно{% endif %}</div>
+                    </li>{% endfor %}
+                </ul></details>{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="5">Интервалов нет.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "orders/_pagination.html" %}
+</section>
+<section class="card card-body">
+    <h2 class="h5">Работа в выходные</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Сотрудник</th><th>Задание</th><th>Начало</th><th>Окончание</th><th>Продолжительность</th></tr></thead>
+        <tbody>{% for row in shift_page %}<tr>
+            <td>{{ row.shift.user.get_full_name|default:row.shift.user.username }}</td>
+            <td>№ {{ row.assignment.task_id }} · {{ row.assignment.task.area.name }}</td>
+            <td>{{ row.shift.start|date:'d.m.Y H:i' }}</td><td>{{ row.shift.end|date:'d.m.Y H:i' }}</td>
+            <td>{{ row.shift.start|timesince:row.shift.end }}</td>
+        </tr>{% empty %}<tr><td colspan="5">Выходные смены не назначены.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if shift_page.has_other_pages %}
+    <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Страницы выходных смен">
+        {% if shift_page.has_previous %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring shift_page=shift_page.previous_page_number %}">Назад</a>{% endif %}
+        <span class="small">{{ shift_page.number }} из {{ shift_page.paginator.num_pages }}</span>
+        {% if shift_page.has_next %}<a class="btn btn-sm btn-outline-secondary" data-order-link href="{% querystring shift_page=shift_page.next_page_number %}">Далее</a>{% endif %}
+    </nav>{% endif %}
+</section>

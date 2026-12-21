@@ -1,0 +1,6 @@
+<section class="card card-body" data-order-selection>
+    <h2 class="h5">{% if 'tasks' in rights %}Задания заказа{% else %}Мои задания{% endif %}</h2>
+    {% include "orders/management/filters.html" %}
+    {% include "orders/management/task_actions.html" %}
+    {% include "orders/management/task_rows.html" %}
+</section>

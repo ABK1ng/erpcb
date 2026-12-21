@@ -36,7 +36,7 @@ class GoodsPieceAdmin(admin.ModelAdmin):
     list_filter = ('warehouse', 'nomenclature__kind', 'issued_to')
     search_fields = (
         'nomenclature__name', 'nomenclature__spec__name',
-        'warehouse__name', 'issued_to', 'created_by',
+        'warehouse__name', 'issued_to', 'created_by__username', 'created_by__last_name',
     )
     autocomplete_fields = ('nomenclature', 'warehouse', 'storage_location')
     readonly_fields = ('created_at',)
@@ -59,9 +59,9 @@ class GoodsMovementAdmin(admin.ModelAdmin):
     list_filter = ('type', 'warehouse', 'is_reverted', 'created_at')
     search_fields = (
         'nomenclature__name', 'nomenclature__spec__name',
-        'warehouse__name', 'user_ref', 'issued_to', 'order__number', 'comment',
+        'warehouse__name', 'user_ref__username', 'user_ref__last_name', 'issued_to', 'order__number', 'comment',
     )
     autocomplete_fields = ('nomenclature', 'warehouse', 'order', 'inventory_session')
     readonly_fields = ('created_at', 'is_reverted', 'reverted_by', 'reverted_at')
-    list_select_related = ('nomenclature', 'warehouse', 'order', 'inventory_session')
+    list_select_related = ('nomenclature', 'warehouse', 'order', 'inventory_session', 'user_ref')
     date_hierarchy = 'created_at'

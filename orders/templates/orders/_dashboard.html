@@ -1,0 +1,93 @@
+{% load orders_dashboard %}
+{% url 'orders:production' as action %}
+{% include "orders/_dashboard_filters.html" with form_url=action %}
+{% if report %}
+<p class="small text-body-secondary mb-2">
+    Сводка на текущий момент. Выпуск, ежедневный план, сроки и трудозатраты за {{ period.first|date:'d.m.Y' }} — {{ period.last|date:'d.m.Y' }}.
+</p>
+<div class="row row-cols-2 row-cols-md-4 g-2 mb-3">
+    {% for card in report.cards %}
+    <div class="col">
+        <a class="card card-body h-100 p-2 text-decoration-none{% if metric == card.key %} border-success{% endif %}"
+           href="{% querystring metric=card.key orders_page=None occupancy_page=None completed_page=None %}#{% if card.key == 'busy' %}dashboard-occupancy{% elif card.key == 'completed' %}dashboard-completed{% else %}dashboard-orders{% endif %}"
+           data-order-link{% if metric == card.key %} aria-current="true"{% endif %}>
+            <strong class="h4 mb-0">{{ card.value }}</strong>
+            <span class="small">{{ card.label }}</span>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+<section class="card card-body mb-3" id="dashboard-problems" tabindex="-1">
+    <h2 class="h5">Производственные проблемы</h2>
+    <ul class="list-group list-group-flush small">
+        {% for group in pages.problems %}
+        <li class="list-group-item px-0">
+            <details{% if forloop.first %} open{% endif %}>
+                <summary>Заказ № {{ group.number }} · замечаний {{ group.issues|length }}</summary>
+                <ul class="mb-1 ps-4">
+                    {% for issue in group.issues %}<li><a href="{{ issue.url }}">{{ issue.label }}</a></li>{% endfor %}
+                </ul>
+                <a class="ms-3" href="{{ group.url }}">Открыть заказ</a>
+            </details>
+        </li>
+        {% empty %}<li class="list-group-item px-0 text-body-secondary">Проблемы по доступным данным не найдены.</li>{% endfor %}
+    </ul>
+    {% include "orders/_dashboard_pages.html" with page=pages.problems param="problems_page" anchor="dashboard-problems" %}
+</section>
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2 mb-3">
+    {% for chart in report.charts %}<div class="col">{% include "orders/_dashboard_chart.html" %}</div>{% endfor %}
+</div>
+<div class="row g-3">
+    <div class="col-12 col-xl-6">
+        <section class="card card-body h-100" id="dashboard-orders" tabindex="-1">
+            <h2 class="h5">{% if metric and metric != 'busy' and metric != 'completed' %}{{ title }}{% else %}Заказы{% endif %}</h2>
+            {% if metric and metric != 'busy' and metric != 'completed' %}
+            <a class="small mb-2" href="{% querystring metric=None orders_page=None %}#dashboard-orders" data-order-link>Все заказы по фильтрам</a>
+            {% endif %}
+            <div class="table-responsive"><table class="table table-sm mb-0">
+                <thead><tr><th>Заказ</th><th>Оборудование</th><th>Статус</th><th>План отгрузки</th><th>Факт отгрузки</th></tr></thead>
+                <tbody>{% for row in pages.orders %}
+                <tr><td><a href="{{ row.url }}">{{ row.number }}</a></td><td>{{ row.equipment }}</td><td>{{ row.status_label }}</td>
+                    <td{% if row.overdue %} class="text-danger"{% endif %}>{{ row.planned|date:'d.m.Y'|default:'—' }}</td>
+                    <td>{{ row.actual|date:'d.m.Y'|default:'—' }}</td></tr>
+                {% empty %}<tr><td colspan="5">Заказов по фильтрам нет.</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% include "orders/_dashboard_pages.html" with page=pages.orders param="orders_page" anchor="dashboard-orders" %}
+        </section>
+    </div>
+    <div class="col-12 col-xl-6">
+        <section class="card card-body h-100" id="dashboard-occupancy" tabindex="-1">
+            <h2 class="h5">{% if metric == 'busy' %}{{ title }}{% else %}Текущая занятость сотрудников{% endif %}</h2>
+            {% if metric == 'busy' %}
+            <a class="small mb-2" href="{% querystring metric=None occupancy_page=None %}#dashboard-occupancy" data-order-link>Все сотрудники по фильтрам</a>
+            {% endif %}
+            <div class="table-responsive"><table class="table table-sm mb-0">
+                <thead><tr><th>Сотрудник</th><th>Участок</th><th>Заказ и задание</th><th>Состояние</th><th>Время за период</th></tr></thead>
+                <tbody>{% for row in pages.occupancy %}
+                <tr><td>{{ row.employee }}</td><td>{{ row.area }}</td>
+                    <td>{% if row.url %}<a href="{{ row.url }}">№ {{ row.number }} · задание № {{ row.task }}</a>{% else %}—{% endif %}</td>
+                    <td>{% if row.state == 'working' %}Активная работа{% elif row.state == 'break' %}Официальный перерыв
+                        {% elif row.state == 'paused' %}Ручная пауза{% else %}Нет активного задания по фильтрам{% endif %}</td>
+                    <td>{{ row.seconds|labor_time }}</td></tr>
+                {% empty %}<tr><td colspan="5">Сотрудников по фильтрам нет.</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% include "orders/_dashboard_pages.html" with page=pages.occupancy param="occupancy_page" anchor="dashboard-occupancy" %}
+        </section>
+    </div>
+    <div class="col-12 col-xl-6">
+        <section class="card card-body h-100" id="dashboard-completed" tabindex="-1">
+            <h2 class="h5">Выполненные задания за период</h2>
+            <div class="table-responsive"><table class="table table-sm mb-0">
+                <thead><tr><th>Заказ</th><th>Задание</th><th>Участок</th><th>Завершено</th></tr></thead>
+                <tbody>{% for row in pages.completed %}
+                <tr><td>{{ row.number }}</td><td><a href="{{ row.url }}">№ {{ row.id }}{% if row.rework %} · доработка{% endif %}</a></td>
+                    <td>{{ row.area }}</td><td>{{ row.date|date:'d.m.Y H:i' }}</td></tr>
+                {% empty %}<tr><td colspan="4">Завершения заданий в периоде не зарегистрированы.</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% include "orders/_dashboard_pages.html" with page=pages.completed param="completed_page" anchor="dashboard-completed" %}
+        </section>
+    </div>
+    <div class="col-12 col-xl-6">{% include "orders/_dashboard_stages.html" with page=pages.stages param="stages_page" %}</div>
+    <div class="col-12">{% include "orders/_dashboard_labor.html" with page=pages.labor total=report.time.seconds %}</div>
+</div>
+{% endif %}

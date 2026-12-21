@@ -1,0 +1,54 @@
+{% regroup task_rows by task.area as areas %}
+{% for area in areas %}
+<h3 class="h6 mt-3">{{ area.grouper.name }}</h3>
+{% regroup area.list by task.assembly as units %}
+{% for unit in units %}
+<div class="border rounded p-2 mb-2">
+    <h4 class="h6 small text-body-secondary">{{ unit.grouper.name|default:'Оборудование' }}</h4>
+    {% for row in unit.list %}{% with task=row.task %}
+    <div class="d-flex gap-2 align-items-start py-2{% if not forloop.first %} border-top{% endif %}">
+        {% if row.eligible %}{% if 'manage_tasks' in rights or 'authorize_tasks' in rights %}
+        <input type="checkbox" class="form-check-input" name="task_ids" value="{{ task.pk }}" data-order-select aria-label="Выбрать задание № {{ task.pk }}">
+        {% endif %}{% endif %}
+        <details class="flex-grow-1">
+            <summary class="fw-semibold text-break">№ {{ task.pk }} · {{ task.get_status_display }} · {{ row.done }} из {{ row.planned }}{% if task.is_rework %} · {{ task.rework.description|truncatechars:90 }}{% endif %}
+                {% if row.reason and task.status != 'completed' %}<span class="small text-body-secondary fw-normal"> · {{ row.reason }}</span>{% endif %}
+            </summary>
+            <div class="small mt-2">
+                <div>{{ task.get_permission_display }}{% if not row.reason %} · <span class="text-success">Доступно к работе</span>{% endif %}</div>
+                {% if 'tasks' in rights %}
+                <div>{% if row.open_queue %}Общая очередь{% else %}Доступ для назначенных исполнителей{% endif %}</div>
+                <div>Исполнители{% for assignment in task.visible_assignments %}
+                    {% if forloop.first %} · {% endif %}{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}{% if not assignment.enabled or assignment.member.left_at %} (архив){% endif %}{% if not forloop.last %}, {% endif %}
+                    {% empty %} · не назначены{% endfor %}</div>
+                {% endif %}
+                {% if not task.is_rework %}<div>Готовность · {{ row.ready|yesno:'Есть готовые позиции,Нет готовых позиций' }}</div>{% endif %}
+                {% if task.is_rework %}
+                <div>{{ task.rework.get_reason_display }}{% if task.rework.explanation %} · {{ task.rework.explanation }}{% endif %}</div>
+                <div>{{ task.rework.description }}{% if task.rework.original_id %} · Исходное задание № {{ task.rework.original_id }}{% endif %}</div>
+                <div>План · {{ task.rework.planned_minutes|default_if_none:'—' }} мин</div>
+                {% endif %}
+                {% if row.times %}<div>{% for label, value in row.times %}{{ label }} {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+                {% if 'manage_tasks' in rights and row.eligible %}
+                <div class="d-flex flex-wrap gap-2 my-2">
+                    <a href="{% url 'orders:manage' order.pk 'assign' %}?task_ids={{ task.pk }}" data-order-command>Добавить исполнителей</a>
+                    {% if 'authorize_tasks' in rights and work_released %}<a href="{% url 'orders:manage' order.pk 'authorize' %}?task_ids={{ task.pk }}" data-order-command>Изменить разрешение</a>{% endif %}
+                </div>{% endif %}
+            </div>
+            <div class="table-responsive"><table class="table table-sm mb-0">
+                <thead><tr><th>Позиция</th><th>Работа</th><th>План</th><th>Выполнено</th></tr></thead>
+                <tbody>{% for item in task.items.all %}<tr>
+                    <td>{{ item.operation.position.name|default:'—' }}{% if item.operation.position.drawing_number %} · {{ item.operation.position.drawing_number }}{% endif %}
+                        {% if item.operation_id %}{% include "orders/_task_material.html" with part=item.operation.position %}{% endif %}
+                    </td>
+                    <td>{% if item.operation_id %}{{ item.operation.description|default:'—' }}{% else %}{{ item.description|default:'—' }}{% endif %}</td>
+                    <td>{{ item.planned_quantity }}</td><td>{{ item.completed_quantity }}</td>
+                </tr>{% empty %}<tr><td colspan="4">Позиций нет.</td></tr>{% endfor %}</tbody>
+            </table></div>
+        </details>
+    </div>
+    {% endwith %}{% endfor %}
+</div>
+{% endfor %}
+{% empty %}<p class="text-body-secondary mb-0">Доступных заданий нет.</p>{% endfor %}
+{% include "orders/_pagination.html" %}

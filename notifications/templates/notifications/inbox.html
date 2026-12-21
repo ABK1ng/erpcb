@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Уведомления{% endblock %}
+{% block page_header %}<h1 class="h3 mb-3">Уведомления</h1>{% endblock %}
+
+{% block content %}
+<section data-notification-inbox>
+    <div role="status" data-notification-status></div>
+    <div data-notification-results>
+        {% include "notifications/_results.html" %}
+    </div>
+</section>
+{% endblock %}

@@ -7,6 +7,8 @@ from .core import (
     MaterialMark,
     Order,
     InventorySession,
+    WarehouseAccess,
+    WarehouseOperation,
 )
 from .metal import (
     MetalNomenclature,
@@ -21,11 +23,16 @@ from .goods import (
     GoodsMovement,
     GoodsInventoryLine,
 )
+from .inventory import InventoryGoodsCount, InventoryMetalCount
+from .finished import FinishedEquipment
+from .material_match import MaterialGradeMatch, MaterialGradeMatchChange
 
 __all__ = [
     'Warehouse', 'StorageLocation', 'MetalKind', 'GoodsKind',
     'MaterialType', 'MaterialMark', 'Order', 'InventorySession',
     'MetalNomenclature', 'MetalPiece', 'MetalMovement', 'MetalInventoryLine',
     'GoodsSpec', 'GoodsNomenclature', 'GoodsPiece', 'GoodsMovement',
-    'GoodsInventoryLine',
+    'GoodsInventoryLine', 'InventoryGoodsCount', 'InventoryMetalCount',
+    'WarehouseAccess', 'WarehouseOperation',
+    'MaterialGradeMatch', 'MaterialGradeMatchChange', 'FinishedEquipment',
 ]
